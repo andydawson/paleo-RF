@@ -114,7 +114,7 @@ term, coarse location terms and the original model's cover form all do worse.
 
 ## The far-cell check
 
-*All numbers in this section are pending verification of the check script.*
+*The check script was verified on 29 November 2026 (leader, choice, far score and the 93.9% share are among its pinned results); the monthly at-place shares and the margin shares come from its outputs.*
 
 To ask whether the choice holds for new places, the saved predictions were rescored, without new fits, on withheld
 cells **250 km or more** from training, with the same grouping, weights, block resampling and rule. All 36
