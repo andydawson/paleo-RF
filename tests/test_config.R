@@ -101,7 +101,7 @@ stopifnot(
   refuses("run is missing key\\(s\\) dir", { s <- cfg; s$run$dir <- NULL; s }),
   # the model, draw and reduction settings (issue I04a)
   identical(cfg$analysis$land_cover$reduction, "mean"),
-  identical(cfg$analysis$calibration$model_id, "mod8"),
+  identical(cfg$analysis$calibration$model_id, "loc100_linear"),
   identical(cfg$analysis$draws, list(evaluation = 100, prediction = 100, seed = "random")),
   accepts(with_setting("analysis$land_cover$reduction", "median")),
   refuses("land_cover\\$reduction has 'trimmed'", with_setting("analysis$land_cover$reduction", "trimmed")),
