@@ -68,8 +68,9 @@ list(
 
     # Script 4 fits model_id by REML for prediction (the file script 5 saves as the selected
     # model and script 6 uses). One of the models in R/model_registry.R: the ladder mod1 ...
-    # mod8 or a cross-validation candidate. Model 8 was chosen by hand (question B4); the
-    # cross-validation (tools/cross_validate_albedo.R) is to choose it.
+    # mod8 or a cross-validation candidate. The cross-validation (tools/cross_validate_albedo.R,
+    # protocol 2) chose loc100_linear; Chris made it the default on 2026-11-29. Model 8, chosen
+    # by hand before (question B4), stays in configs/legacy_config.R.
     # comparison_method: how script 4 fits the ladder that scripts 4 and 5 compare by AIC.
     # "ML" (decided by Chris on 2026-10-14, kept on 2026-10-16, question B4) or "REML" (the
     # original); both are to be compared. ML is the standard convention for comparing models
@@ -80,7 +81,7 @@ list(
     # lies under the 1 ka ice polygons, present-day ice caps that the interpolation gave
     # vegetation fractions (48 cells; question B8). "centre_in_1ka_polygon" (decided by Chris
     # on 2026-10-14) or "none" (the original). The cells stay in the prediction domain.
-    calibration = list(model_id = "mod8",
+    calibration = list(model_id = "loc100_linear",
                        comparison_method = "ML",
                        ice_mask = "centre_in_1ka_polygon"),
 
