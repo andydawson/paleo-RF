@@ -17,6 +17,14 @@ to be copied by hand because it is not in git. File contents are never given her
 
 ## Work in progress: the cross-validation folds (branch `cv-spatial-folds`)
 
+**Update, 29 November 2026: settled and merged into chris-dev.** Chris decided that protocol 2's nearby score
+chooses the model (loc100_linear), the far-cell score is reported beside it, and the buffered protocol 3 is not
+built now (`docs/cc/2026-11-26_cv_spatial_folds_decisions.md`, items 5-7). The trimmed check
+`tools/check_cv_far_cells.R` passed verification (`docs/cc/verification/2026-11-29_cv-far-cells-4_report.md`).
+loc100_linear is now config.R's default prediction model (configs/legacy_config.R keeps model 8). First drafts for
+Chris: `docs/cc/2026-11-29_cv_method_writeup_draft.md` and `docs/cc/2026-11-29_methods_draft_from_code.md`.
+The branch is deleted; the text below is the record as it stood on 27 November.
+
 The aim is one cross-validation method that handles spatial autocorrelation together with unseen land cover. Chris
 asked for this on 15 November. Records are `docs/cc/2026-11-2[3-6]_cv_*` on that branch, in this order:
 1. the brief;
