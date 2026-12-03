@@ -99,7 +99,7 @@
 # A6. Months. Averaged with equal weight over the months of config.R (analysis$months),
 #     after the period sum: an annual mean only when all twelve run; otherwise a mean of
 #     those months alone, and the figures name them (R/calendar.R, months_label()).
-#     Equal weighting ignores that months differ in length and in insolation.
+#     Equal weighting ignores that months differ in length (insolation is in each kernel).
 #     NB months whose kernel is NA (CACK, Dec/Jan north of 69 N) drop out of the
 #     mean, whereas HadGEM3 and CAM5 store 0 there and stay in; the three kernels
 #     are therefore averaged over slightly different month sets at 216 northern
