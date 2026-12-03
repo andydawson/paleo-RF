@@ -32,7 +32,7 @@ tables are the current map of the code; working documents are in
 3. Calibration models (beta-regression GAMs, `mgcv::bam`), one per
    analysis month, relate albedo to location, elevation and the three
    cover fractions: a ladder of eight models compared by AIC (fitted by ML
-   by default), and the prediction model (model 8 by default) fitted again
+   by default), and the prediction model (`loc100_linear` by default) fitted again
    by REML for the hindcast.
 4. The models hindcast albedo for every Holocene slice from the paleo
    cover fractions, with posterior draws.
@@ -96,7 +96,7 @@ into `data/`.
 | `1_veg_lct_prep.R` | mean over the 200 posterior draws; ET/ST/OL per cell and slice; elevation per cell, by default the land mean from `data/elev_land_mean_cells.csv` (made once by `tools/prepare_land_elevation.R`; the original centre point from a committed cache is the legacy setting); modern (age 50) vs paleo split. With `diagnostic = TRUE` in the run section of `config.R` it also reports on the discarded ice flag, the absent cell-slices and mean-versus-median, and maps the ice flag at every slice into `figures/diagnostics/`
 | `2_calibration_lct_bluesky.R` | monthly blue-sky albedo at the modern cells, all twelve months: by default from the MODIS cell table (config.R `albedo`: source, statistic, version); in the legacy configuration from the raster, at the native pixel and as a 1-degree mean (the coarse table). Leaves out of the calibration the modern cells under the 1 ka ice (`calibration$ice_mask`) |
 | `3_plot_cal_lct_albedo.R` | diagnostic plots of the calibration data (optional) |
-| `4_calibration_model.R` | model ladder mod1-mod8 for every month, by ML by default (`calibration$comparison_method`); AIC table; spatial-effects experiment; the prediction model (`calibration$model_id`, model 8 by default) fitted by REML into its own file per month |
+| `4_calibration_model.R` | model ladder mod1-mod8 for every month, by ML by default (`calibration$comparison_method`); AIC table; spatial-effects experiment; the prediction model (`calibration$model_id`, `loc100_linear` by default; model 8 in the legacy configuration) fitted by REML into its own file per month |
 | `5_calibration_eval.R` | fit diagnostics; saves script 4's prediction fit as the selected model per month |
 | `6_prediction_model.R` | hindcast albedo per slice and month with 100 draws |
 | `7_plot_preds.R` | albedo, uncertainty and difference maps with ice overlays; coarse (7-period) albedo differences |
