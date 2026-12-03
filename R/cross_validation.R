@@ -174,6 +174,39 @@ cv_block = function(x, y, size = CV_BLOCK_DEGREES) paste(floor(x / size), floor(
 distance_band = function(distance) cut(distance, CV_DISTANCE_BANDS, right = FALSE)
 km_band = function(km) cut(km, CV_KM_BANDS, right = FALSE)
 
+# Great-circle distance (km) between cells a and b, pair by pair (longitude x, latitude y, degrees).
+great_circle_km = function(ax, ay, bx, by) {
+  r = pi / 180
+  6371 * acos(pmax(-1, pmin(1, sin(ay * r) * sin(by * r) + cos(ay * r) * cos(by * r) * cos((bx - ax) * r))))
+}
+
+# Great-circle distance (km) from each cell a to the nearest of the cells b (one-degree centres).
+nearest_km = function(ax, ay, bx, by) vapply(seq_along(ax), function(i) min(great_circle_km(ax[i], ay[i], bx, by)), 0)
+
+# How alike the withheld errors of nearby cells are: the empirical semivariogram, half the mean squared
+# difference of two cells' errors, by the distance between the cells (tools/check_cv_far_cells.R, 3 December
+# 2026). Pairs are formed only within one holdout and month, as each holdout-month is a separate fit. The
+# last bin is open, so every pair counts and the pair-weighted mean over the bins equals the sample variance
+# of the errors (returned as `variance`, the level the semivariance reaches where errors are unrelated).
+# Descriptive only: no range is fitted and nothing is detrended.
+#   rows    one row per withheld cell, month and holdout: holdout, month, x, y;
+#   error   the signed error (predicted - observed) of each row.
+# Returns one row per holdout, month and bin: the bin's edges in km, its pair count and semivariance.
+cv_semivariogram = function(rows, error, breaks = c(seq(0, 2000, 100), Inf)) {
+  series = split(seq_len(nrow(rows)), paste(rows$holdout, rows$month), drop = TRUE)
+  out = do.call(rbind, lapply(series, function(i) {
+    pair = which(upper.tri(diag(length(i))), arr.ind = TRUE)
+    a = i[pair[, 1]]
+    b = i[pair[, 2]]
+    bin = cut(great_circle_km(rows$x[a], rows$y[a], rows$x[b], rows$y[b]), breaks, right = FALSE)
+    data.frame(holdout = rows$holdout[i[1]], month = rows$month[i[1]], km_from = utils::head(breaks, -1),
+               km_to = breaks[-1], pairs = as.vector(table(bin)),
+               semivariance = as.vector(tapply((error[a] - error[b])^2 / 2, bin, mean)), variance = stats::var(error[i]))
+  }))
+  rownames(out) = NULL
+  out
+}
+
 # The withheld cells' errors by diagnostic region (R/regions.R), month and own direction, for each
 # model: how many withheld cells and blocks support each (a cell withheld by two holdouts counts once
 # in the cell counts and the correlation, twice in the errors, one prediction each), how many have
