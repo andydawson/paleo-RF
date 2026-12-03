@@ -469,3 +469,13 @@ part of the forcing, under either split rule: it changes only the ice part and t
 1. Do you know a modelling group whose deglacial simulations (about 12 to 8 ka) could supply monthly ice-sheet
    albedo, ideally by latitude?
 
+## 11. From the review of the methods draft (3 December 2026)
+
+*Questions 1-2: noted for you since 24 November (`2026-11-27_handover_to_laptop.md:92-94`); question 3: the methods-wording reviews of 2 December (`2026-12-02_methods_wording_*`).*
+
+1. Which claim should the choice of model support: prediction at new places, the right change of albedo when cover
+   changes at a known place, or both, with the limits of each stated?
+2. Should the paper say the location term stands for climate, chiefly snow? You described it as a proxy for climate
+   (section 8); the fitted term itself cannot show what it measures.
+3. CACK has no kernel value in polar night, so its mean there covers fewer months than HadGEM3's and CAM5's (which
+   store zero). Keep the mean over the months with a value and say so, or count those months as zero (a code change)?
