@@ -479,3 +479,7 @@ part of the forcing, under either split rule: it changes only the ice part and t
    (section 8); the fitted term itself cannot show what it measures.
 3. CACK has no kernel value in polar night, so its mean there covers fewer months than HadGEM3's and CAM5's (which
    store zero). Keep the mean over the months with a value and say so, or count those months as zero (a code change)?
+4. Forcing uncertainty (Chris asked to raise this at the next meeting, 3 December). The forcing uses each cell's mean
+   over 100 simulated albedo draws; those draws carry only the albedo model's residual noise, and their spread is not
+   carried to the forcing. You asked (12 November) to carry both the land-cover draws and the albedo model's own
+   uncertainty. Should the forcing be reported as a mean with a spread, and from which sources of uncertainty?
