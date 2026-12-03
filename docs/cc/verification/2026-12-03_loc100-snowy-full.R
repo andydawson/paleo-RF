@@ -13,7 +13,7 @@ fits = unlist(lapply(parts, function(p) {
 }))
 list(
   name     = 'loc100-snowy-full',
-  commit   = 'COMMIT',
+  commit   = '85057e275fc48580208ea9dcca92272ba0083bbe',
   config   = 'config.R',
   settings = list(analysis = list(months = c('jan', 'feb', 'mar', 'apr', 'may', 'jun', 'sep', 'oct', 'nov', 'dec'), albedo = list(statistic = 'snowy'), draws = list(seed = 1549466984))),
   copy     = lapply(fits, function(f) c(f, file.path('output/calibration', basename(f)))),

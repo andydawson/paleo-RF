@@ -13,7 +13,7 @@ fits = unlist(lapply(parts, function(p) {
 }))
 list(
   name     = 'loc100-snowfree-full',
-  commit   = 'COMMIT',
+  commit   = '85057e275fc48580208ea9dcca92272ba0083bbe',
   config   = 'config.R',
   settings = list(analysis = list(albedo = list(statistic = 'snow_free'), draws = list(seed = 1549466984))),
   copy     = lapply(fits, function(f) c(f, file.path('output/calibration', basename(f)))),
