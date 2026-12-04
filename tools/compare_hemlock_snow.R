@@ -38,7 +38,8 @@
 #   3. Forcing: HadGEM3's vegetation part, summed over the three steps per cell, area-weighted. Once
 #      as saved by script 8 (from the simulated albedo), once from the fitted albedo by the same
 #      equation (vegetation_forcing()), with the saved kernel and ice fractions. The equation is
-#      checked by reproducing every saved step from the saved simulated albedo.
+#      checked by reproducing every saved step from the saved simulated albedo, and the saved steps by
+#      their sum: on ice-free cells they must add up to the change between the interval's ends.
 #   4. summergreen_minus_evergreen: the fit's coefficient of summergreen minus that of evergreen, on
 #      the logit scale, with its standard error. It is the whole domain's response to summergreen
 #      replacing evergreen with open land fixed, not a northeast quantity.
@@ -72,7 +73,8 @@ products = lapply(runs, function(run) {
   point = northeast_interval(read_product(run, 'prediction_point'))
   simulated = northeast_interval(read_product(run, 'prediction_summary'))
   forcing = read_product(run, 'forcing')
-  steps = forcing[separation_northeast(forcing), c('cell_id', 'x', 'y', 'year', 'month', 'area', 'ice_frac_old', 'rk_hadgem', 'rf_hadgem_veg_part')]
+  steps = forcing[separation_northeast(forcing), c('cell_id', 'x', 'y', 'year', 'month', 'area', 'ice_frac_young', 'ice_frac_old', 'rk_hadgem',
+                                                    'alb_diff_veg_part', 'rf_hadgem_veg_part')]
   steps$area = as.numeric(steps$area)   # script 7a stores the area with its unit (m2)
   steps = assign_forcing_periods(steps, HEMLOCK_INTERVAL, slices)
   albedo_at = function(table, age) table$alb_mean[match(paste(steps$x, steps$y, age, steps$month), row_key(table))]
@@ -80,6 +82,17 @@ products = lapply(runs, function(run) {
   reproduced = forcing_from(simulated)
   if (!identical(is.na(reproduced), is.na(steps$rf_hadgem_veg_part)) || any(abs(reproduced - steps$rf_hadgem_veg_part) > 1e-9, na.rm = TRUE))
     stop('run ', run$dir, ': the saved vegetation forcing is not reproduced from the saved simulated albedo', call. = FALSE)
+  # The kept steps must sum to the change between the interval's ends, where they telescope (no ice):
+  # assign_forcing_periods() counts a cell complete against the steps the table has, so a table that
+  # lacks a whole step everywhere would otherwise pass and sum two steps as if they were three.
+  iced = paste(steps$cell_id, steps$month)[steps$ice_frac_young != 0 | steps$ice_frac_old != 0]
+  ice_free = steps[!paste(steps$cell_id, steps$month) %in% iced, ]
+  ends = ice_free[ice_free$year == HEMLOCK_INTERVAL[1], ]   # the youngest step's row stands for its cell-month
+  ends$young = simulated$alb_mean[match(row_key(ends), row_key(simulated))]
+  ends$old = simulated$alb_mean[match(row_key(transform(ends, year = HEMLOCK_INTERVAL[2])), row_key(simulated))]
+  gap = step_sum_gap(data.frame(cell = ice_free$cell_id, month = ice_free$month, change = ice_free$alb_diff_veg_part),
+                     data.frame(cell = ends$cell_id, month = ends$month, young = ends$young, old = ends$old))
+  if (!isTRUE(gap <= 1e-9)) stop('run ', run$dir, ': the steps of the hemlock interval do not sum to the change between its ends', call. = FALSE)
   steps$rf_fitted = forcing_from(point)
   list(point = point, simulated = simulated, calibration = read_product(run, 'calibration_table'),
        saved = period_cell_months(steps, 'rf_hadgem_veg_part'), fitted = period_cell_months(steps, 'rf_fitted'),
