@@ -1,0 +1,14 @@
+# Re-run on 4 December with chris-dev (now including cv-autocorr) merged in; otherwise as 2026-12-04_cv-sampling-plot-2.R.
+
+# The cross-validation explainer deck's pictures (tools/plotting/plot_cv_sampling.R; Chris, 3 December 2026).
+# A plotting tool only: no pipeline script runs. Checks: the tool parses and runs on the finished protocol 2
+# holdouts run it reads (read only), writing its two figures in the verification worktree.
+list(
+  name    = 'cv-sampling-plot-3',
+  commit  = '2de810db6912f96750c7a64dea1e4583e552c7f6',
+  config  = 'config.R',
+  scripts = character(),
+  checks  = list('tools/plotting/plot_cv_sampling.R',
+                 c('-e', "stopifnot(file.exists(c('figures/diagnostics/cv_triangles.png', 'figures/diagnostics/cv_map.png')))")),
+  rscript = 'tools/rscript.sh',
+  env     = c(THREADS = '1', OPENBLAS_NUM_THREADS = '1'))
