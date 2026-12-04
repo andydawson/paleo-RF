@@ -1,6 +1,6 @@
 # Tests for R/hindcast_comparison.R, worked by hand. No model is fitted and no run is read.
 # Run from the repository root: Rscript tests/test_hindcast_comparison.R
-suppressMessages({ library(dplyr); source('R/hindcast_comparison.R') })
+suppressMessages({ library(dplyr); source('R/hindcast_comparison.R'); source('R/forcing_periods.R') })
 equal = function(a, b) isTRUE(all.equal(a, b, check.attributes = FALSE))
 fails = function(expression) inherits(try(force(expression), silent = TRUE), 'try-error')
 
@@ -157,5 +157,40 @@ validation = data.frame(own_direction = c('d1', 'd2', 'd2', 'd2'), max_cover_dis
 reach = reach_by_direction(c(0.03, 0.107, 0.01, 0), c('d2', 'd2', 'd1', NA), validation)
 stopifnot(identical(reach$direction, c('d1', 'd2')), equal(reach$farthest, c(0.01, 0.107)), equal(reach$tested, c(0.126, 0.099)),
           is.na(reach_by_direction(0.05, 'd3', validation)$tested))
+
+# The hemlock snow comparison (design of 4 December 2026). Two ice-free cells, A of area 1 and B of area
+# 3; albedo at 6, 5.5, 5 and 4.5 ka .30, .29, .28, .27 (A: -0.03) and .20, .22, .21, .24 (B: +0.04);
+# kernels -1 and -2 W/m2 per 0.01 albedo. Mean change (1 x -0.03 + 3 x 0.04) / 4 = 0.0225. Forcing:
+# A's steps 1, 1, 1 sum to 3, B's -4, 2, -6 to -8, so (1 x 3 + 3 x -8) / 4 = -5.25 W/m2.
+history = list(A = c(.30, .29, .28, .27), B = c(.20, .22, .21, .24))
+steps = data.frame(cell_id = rep(c('A', 'B'), each = 3), month = 'jan', year = c(5500, 5000, 4500), area = rep(c(1, 3), each = 3),
+                   young = c(history$A[-1], history$B[-1]), old = c(history$A[-4], history$B[-4]), ice = 0, kernel = rep(c(-1, -2), each = 3))
+steps$rf = vegetation_forcing(steps$young, steps$old, steps$ice, steps$kernel)
+interval_sums = function(steps) { capture.output(pairs <- assign_forcing_periods(steps, c(4500, 6000), c(4500, 5000, 5500, 6000)))
+                                  as.data.frame(period_cell_months(pairs, 'rf')) }
+on_cells = function(sums, cells) sums[match(cells, sums$cell_id), ]
+change = c(A = history$A[4] - history$A[1], B = history$B[4] - history$B[1])
+both = on_cells(interval_sums(steps), common_cells(list(interval_sums(steps), interval_sums(steps)), 'jan'))
+stopifnot(identical(both$cell_id, c('A', 'B')), equal(area_mean(change, both$area), 0.0225), equal(area_mean(both$value, both$area), -5.25))
+# One run lacks B's middle step: every run of the month then rests on A alone, -0.03 and +3 W/m2.
+cells = common_cells(list(interval_sums(steps), interval_sums(steps[-5, ])), 'jan')
+alone = on_cells(interval_sums(steps), cells)
+stopifnot(identical(cells, 'A'), equal(area_mean(change[cells], alone$area), -0.03), equal(area_mean(alone$value, alone$area), 3))
+# No albedo change gives no forcing, whatever the kernel and ice.
+stopifnot(vegetation_forcing(0.3, 0.3, 0.4, -1.5) == 0)
+# July: the snowy run has no July, so July compares the other two on their common cells; a run
+# without the month would otherwise leave no common cell.
+runs = list(all_days = list(cfg = list(analysis = list(months = MONTHS))), snowy = list(cfg = list(analysis = list(months = MONTHS[-(7:8)]))),
+            snow_free = list(cfg = list(analysis = list(months = MONTHS))))
+july = transform(interval_sums(steps), month = 'jul')
+sums = list(all_days = july, snowy = interval_sums(steps), snow_free = july)
+stopifnot(identical(runs_with_month(runs, 'jul'), c('all_days', 'snow_free')), identical(runs_with_month(runs, 'jan'), names(runs)),
+          identical(common_cells(sums[runs_with_month(runs, 'jul')], 'jul'), c('A', 'B')), !length(common_cells(sums, 'jul')))
+
+# Saved predictions that are not the saved fit's stop the comparison (check_saved_predictions()).
+fit = lm(y ~ x, data.frame(x = 1:4, y = c(0.20, 0.25, 0.31, 0.34)))
+cells = data.frame(x = c(1.5, 3))
+saved = as.numeric(predict(fit, cells))
+stopifnot(is.null(check_saved_predictions(fit, cells, saved, 'test')), fails(check_saved_predictions(fit, cells, saved + c(0, 1e-6), 'test')))
 
 cat('test_hindcast_comparison: all tests passed\n')
