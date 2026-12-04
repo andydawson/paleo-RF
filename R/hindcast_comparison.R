@@ -9,8 +9,53 @@
 # Signs, everywhere: a positive albedo change or difference is brighter; a positive forcing is warming.
 # Needs dplyr.
 
+source('R/run_manifest.R')       # code_version(), for the record; brings load_config() and the paths
 source('R/cross_validation.R')   # distance and km bands, slice_area_ice(); brings the training range and the regions
 source('R/cv_separation.R')      # the northeast exchanges and their contrasts
+
+# --- reading finished runs, and the record of what was read -------------------------------------
+
+# Every file read is noted, so that the record lists it with its MD5 sum and a table can be traced
+# to the exact run products behind it.
+FILES_READ = character()
+read_noted = function(file, reader = readRDS) {
+  if (!file.exists(file)) stop('missing input: ', file, call. = FALSE)
+  FILES_READ <<- union(FILES_READ, file)
+  reader(file)
+}
+read_product = function(run, id, month = NULL, reader = readRDS) read_noted(path_file(run$paths, id, month = month), reader)
+# A finished run: its settings and the paths of its products. fill_missing: see load_config().
+open_run = function(dir, fill_missing) {
+  cfg = read_noted(file.path(dir, 'config_used.R'), function(file) load_config(file, fill_missing))
+  list(dir = dir, cfg = cfg, paths = c(redirected_paths(dir), list(tag = ALBEDO_TAG)))
+}
+
+# The record of a comparison: when, with which code, R and packages, the tool's own `lines` (its
+# runs and settings), then every file read with its MD5 sum.
+write_record = function(file, packages, lines) {
+  version = code_version('config.R')
+  writeLines(c(paste('time:', format(Sys.time(), tz = 'UTC', usetz = TRUE)),
+               paste('commit:', version$commit), paste('branch:', version$branch), paste('uncommitted changes:', version$dirty),
+               paste('R', getRversion()), paste('package', packages, sapply(packages, function(p) as.character(utils::packageVersion(p)))),
+               lines, paste('input', FILES_READ, tools::md5sum(FILES_READ))), file)
+}
+
+# A table as CSV after comment lines (#) that say what it holds and state the signs; read it back
+# with read.csv(file, comment.char = '#').
+write_table = function(table, file, header) {
+  writeLines(paste('#', header), file)
+  suppressWarnings(write.table(table, file, append = TRUE, sep = ',', row.names = FALSE, qmethod = 'double'))
+}
+
+# Stop unless the saved fitted albedo of these cells is what the saved fit predicts: the saved
+# predictions could come from another fit (a copied or stale file), and nothing else ties them to it.
+check_saved_predictions = function(fit, cells, saved, what) {
+  if (max(abs(as.numeric(predict(fit, cells, type = 'response')) - saved)) > 1e-8)
+    stop(what, ': the saved predictions are not those of the saved prediction fit', call. = FALSE)
+}
+
+# The area-weighted mean of a value over cells, e.g. each cell's albedo change between two slices.
+area_mean = function(value, area) sum(area / sum(area) * value)
 
 # The band of a distance outside the training range, in the cross-validation's bands
 # (CV_DISTANCE_BANDS); 'inside' for a mix inside the range.
