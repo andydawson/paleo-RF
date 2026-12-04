@@ -67,9 +67,10 @@ expected_ids = c('lin_cover_noloc', 'loc0_tp50', 'cover_elev',
                   'loc12_linear', 'loc12_tp50', 'loc12_tp200',
                   'loc30_linear', 'loc30_tp50', 'mod8_coarse_loc',
                   'loc100_linear', 'loc100_tp50', 'loc100_tp200',
-                  'lin_cover', 'loc500_tp50', 'mod8')
+                  'lin_cover', 'loc500_tp50', 'mod8', 'loc100_varying')
+# loc100_varying: 1 + 99 (location) + 49 (elevation) + 4 + 4 (the two latitude-varying slopes).
 expected_counts = c(52L, 99L, 249L, 63L, 110L, 260L, 81L, 128L, 278L,
-                     151L, 198L, 348L, 551L, 598L, 748L)
+                     151L, 198L, 348L, 551L, 598L, 748L, 157L)
 stopifnot(identical(CV_MODELS, expected_ids), identical(unname(CV_COEFFICIENTS), expected_counts),
           identical(vapply(CV_MODELS, model_coefficients, 0L, month = 'jan', data = grid), CV_COEFFICIENTS),
           identical(LADDER_MODELS, paste0('mod', 1:8)), length(SPATIAL_MODELS) == 7L)
@@ -97,7 +98,7 @@ exchange = fixed_exchange(exchange_cells, rep(1, nrow(exchange_cells)))
 endpoints = rbind(grid, transform(exchange$first, jan = 0.4), transform(exchange$second, jan = 0.4))
 first_rows = nrow(grid) + seq_len(nrow(exchange$first))
 second_rows = first_rows + nrow(exchange$first)
-linear_models = CV_MODELS[CV_COVER_FORM == 'linear']
+linear_models = names(CV_COVER_FORM)[CV_COVER_FORM == 'linear']
 stopifnot(length(linear_models) == 5L, nrow(exchange$first) == nrow(exchange_cells))
 for (id in linear_models) {
   setup = mgcv::gam(calibration_formula(id, 'jan'), data = endpoints, fit = FALSE)

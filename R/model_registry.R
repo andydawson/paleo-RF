@@ -84,7 +84,12 @@ CALIBRATION_MODELS = list(
   loc100_tp200 = list(label = 'model: location k = 100 + elevation + cover k = 200',
                       rhs = ~ s(x, y, bs = "gp", k = 100) + s(elev, k = 50) + s(OL, ET, ST, bs = "tp", k = 200)),
   loc500_tp50 = list(label = 'model: location k = 500 + elevation + cover k = 50',
-                     rhs = ~ s(x, y, bs = "gp", k = 500) + s(elev, k = 50) + s(OL, ET, ST, bs = "tp", k = 50)))
+                     rhs = ~ s(x, y, bs = "gp", k = 500) + s(elev, k = 50) + s(OL, ET, ST, bs = "tp", k = 50)),
+  # loc100_linear with cover effects that change with latitude (Chris, 4 December 2026;
+  # docs/cc/2026-12-04_varying_coefficient_candidate_brief.md): each of ET and ST times a smooth
+  # of y. The by-smooths are not centred, so they include the constant slopes; ET + ST are not added again.
+  loc100_varying = list(label = 'model: location k = 100 + elevation + ET and ST varying with latitude',
+                        rhs = ~ s(x, y, bs = "gp", k = 100) + s(elev, k = 50) + s(y, by = ET, k = 4) + s(y, by = ST, k = 4)))
 
 LADDER_MODELS  = paste0('mod', 1:8)
 # Written out, so that a model added for the cross-validation is not fitted by script 4.
@@ -94,12 +99,15 @@ CV_MODELS = c('lin_cover_noloc', 'loc0_tp50', 'cover_elev',
               'loc12_linear', 'loc12_tp50', 'loc12_tp200',
               'loc30_linear', 'loc30_tp50', 'mod8_coarse_loc',
               'loc100_linear', 'loc100_tp50', 'loc100_tp200',
-              'lin_cover', 'loc500_tp50', 'mod8')
+              'lin_cover', 'loc500_tp50', 'mod8',
+              'loc100_varying')   # appended after protocol 2's results were seen (4 December 2026)
 CV_COEFFICIENTS = setNames(c(52L, 99L, 249L, 63L, 110L, 260L, 81L, 128L, 278L,
-                            151L, 198L, 348L, 551L, 598L, 748L), CV_MODELS)
-# These describe the same table for the capacity plot and recovery's location-free counterpart.
-CV_LOCATION_K = setNames(rep(c(0L, 12L, 30L, 100L, 500L), each = 3), CV_MODELS)
-CV_COVER_FORM = setNames(rep(c('linear', 'tp50', 'tp200'), 5), CV_MODELS)
+                            151L, 198L, 348L, 551L, 598L, 748L, 157L), CV_MODELS)
+# These describe the fifteen-model table (5 location sizes x 3 cover forms) for the capacity plot
+# and recovery's location-free counterpart; loc100_varying is outside it. Subset by their names,
+# never CV_MODELS by them: R would recycle the shorter logical silently.
+CV_LOCATION_K = setNames(rep(c(0L, 12L, 30L, 100L, 500L), each = 3), CV_MODELS[1:15])
+CV_COVER_FORM = setNames(rep(c('linear', 'tp50', 'tp200'), 5), CV_MODELS[1:15])
 
 # The predictors any calibration model uses (x, y, elev, OL, ET, ST).
 CALIBRATION_PREDICTORS = unique(unlist(lapply(CALIBRATION_MODELS, function(model) all.vars(model$rhs))))

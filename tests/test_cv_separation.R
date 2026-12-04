@@ -188,7 +188,7 @@ linear_fit = diagnostic_fixture('loc12_linear')
 reason = 'not computable: cover fractions sum to one, so the thin-plate cover basis is rank-deficient'
 concurvity_columns = c(paste0('location_from_cover_', c('worst', 'observed', 'estimate')),
   paste0('cover_from_location_', c('worst', 'observed', 'estimate')))
-for (model in CV_MODELS[CV_COVER_FORM != 'linear']) {
+for (model in names(CV_COVER_FORM)[CV_COVER_FORM != 'linear']) {
   diagnostic = location_concurvity(thin_fit, model)
   stopifnot(all(is.na(diagnostic[, concurvity_columns])), diagnostic$concurvity_reason == reason,
     diagnostic$fit_rank == thin_fit$rank, diagnostic$coefficient_count == length(coef(thin_fit)),
@@ -196,7 +196,7 @@ for (model in CV_MODELS[CV_COVER_FORM != 'linear']) {
     if (CV_LOCATION_K[[model]] == 0) is.na(diagnostic$location_edf) else diagnostic$location_edf == 5.5)
 }
 linear_pair = location_cover_concurvity(mgcv::concurvity(linear_fit, full = FALSE), 'para')
-for (model in CV_MODELS[CV_COVER_FORM == 'linear']) {
+for (model in names(CV_COVER_FORM)[CV_COVER_FORM == 'linear']) {
   diagnostic = location_concurvity(linear_fit, model)
   stopifnot(diagnostic$fit_rank == linear_fit$rank,
     diagnostic$coefficient_count == length(coef(linear_fit)),

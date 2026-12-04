@@ -191,7 +191,7 @@ recovery_response = function(data, month, generator, truth, replicate, base_seed
 
 recovery_models = function(winner) {
   if (length(winner) != 1 || !winner %in% CV_MODELS) stop('recovery needs one selected CV configuration')
-  no_location = CV_MODELS[CV_LOCATION_K == 0 & CV_COVER_FORM == CV_COVER_FORM[[winner]]]
+  no_location = names(CV_LOCATION_K)[CV_LOCATION_K == 0 & CV_COVER_FORM == CV_COVER_FORM[[winner]]]
   unique(c(winner, 'mod8', no_location))
 }
 

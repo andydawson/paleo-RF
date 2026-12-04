@@ -104,7 +104,7 @@ separation_capacity = function(run_dir, month) {
   frozen = separation_read(run_dir)
   data = frozen$cal
   result = terms = attempts = NULL
-  for (model in CV_MODELS) {
+  for (model in names(CV_LOCATION_K)) {   # the fifteen-model table, not loc100_varying
     if (model == 'mod8') {
       fit = readRDS(frozen$months[[month]]$model8_file)
       check_reused_model8(fit, data, month)
