@@ -174,8 +174,16 @@ stopifnot(identical(both$cell_id, c('A', 'B')), equal(area_mean(change, both$are
 # One run lacks B's middle step: B then has no sum there, so it is not a common cell, and every run of
 # the month rests on A alone: -0.03 and +3 W/m2.
 stopifnot(identical(interval_sums(steps[-5, ])$cell_id, 'A'), equal(area_mean(change['A'], both$area[1]), -0.03), equal(both$value[1], 3))
-# No albedo change gives no forcing, whatever the kernel and ice.
-stopifnot(vegetation_forcing(0.3, 0.3, 0.4, -1.5) == 0)
+# A table missing a whole step (every 5000 BP row): assign_forcing_periods() counts the two steps left as
+# complete, so both cells keep a sum and the forcing would read (1 x 2 + 3 x -10) / 4 = -7 W/m2. The
+# step-sum check the tool runs (step_sum_gap() against 4.5 ka minus 6 ka) finds a gap of 0.01 and stops it.
+short = steps[steps$year != 5000, ]
+ends = data.frame(cell = c('A', 'B'), month = 'jan', young = c(history$A[4], history$B[4]), old = c(history$A[1], history$B[1]))
+stopifnot(equal(area_mean(interval_sums(short)$value, c(1, 3)), -7), step_sum_gap(transform(steps, cell = cell_id, change = young - old), ends) < 1e-12,
+          equal(step_sum_gap(transform(short, cell = cell_id, change = young - old), ends), 0.01))
+# No albedo change gives no forcing; on a quarter-iced cell a 0.02 brightening under a kernel of -2 gives
+# 0.02 x 0.75 x 100 x -2 = -3 W/m2.
+stopifnot(vegetation_forcing(0.3, 0.3, 0.4, -1.5) == 0, equal(vegetation_forcing(0.32, 0.30, 0.25, -2), -3))
 
 # Saved predictions that are not the saved fit's stop the comparison (check_saved_predictions()).
 fit = lm(y ~ x, data.frame(x = 1:4, y = c(0.20, 0.25, 0.31, 0.34)))
