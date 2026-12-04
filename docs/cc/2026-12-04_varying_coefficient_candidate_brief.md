@@ -30,3 +30,9 @@ continental cover effect per month, the likely cause of the hemlock decline's wr
 - The planted-truth check with a known latitude-varying slope: the smallest addition to the existing recovery.
 - Files, and +added / -removed lines per file (moved and new separately), code, tests, spec, docs; the
   fitting jobs and their size. Recommendations do not authorise additions beyond Chris's approval above.
+
+## Decisions on the design, 4 December 2026 (Chris)
+- Approved the lean design agreed in `2026-12-04_varying_coefficient_candidate_reconciliation_codex_gpt6astra.md`,
+  including the fit stage keeping the 540 saved fits (on a copy of the protocol 2 run) and fitting only the 36 missing.
+- Planted slope: Fable's sign-changing 0.5 z(latitude).
+- If the candidate wins the cross-validation, a location-free comparator for ordinary recovery is decided then; nothing built now.
