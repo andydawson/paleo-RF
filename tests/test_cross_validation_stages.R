@@ -33,8 +33,9 @@ stopifnot(isTRUE(all.equal(jan$km, nearest_km(jan$x, jan$y, cal$x[train], cal$y[
 target = data.frame(group = c(unique(validation$group), 'jan d2 [0.05,0.1)'), weight = 1)
 validation$selected = cv_scoring_rows(validation, target)
 inrange_cells = do.call(rbind, lapply(months, function(m) validation_cells(cal, membership$inrange, directions, m, 'inrange')))
-holdouts = list(protocol_version = 2L, models = CV_MODELS, terms = vapply(CV_MODELS, calibration_terms, ''),
-                coefficients = CV_COEFFICIENTS, directions = directions, membership = membership,
+# Saved, like protocol 2's holdouts, before loc100_varying was appended: they list the first fifteen.
+holdouts = list(protocol_version = 2L, models = CV_MODELS[1:15], terms = vapply(CV_MODELS[1:15], calibration_terms, ''),
+                coefficients = CV_COEFFICIENTS[1:15], directions = directions, membership = membership,
                 feasibility = data.frame(holdout = 'd1', month = months, feasible = TRUE), validation = validation,
                 target = target, inrange = data.frame(month = months, feasible = TRUE), inrange_cells = inrange_cells,
                 months = months, analysis = run_config(run_dir)$analysis, md5 = unname(input_md5(paths)))
@@ -82,6 +83,19 @@ stopifnot(isTRUE(all.equal(sum(shares$score_weight_share), 1)),
 invisible(capture.output({ stage_fit(run_dir, paths, 'inrange', months); stage_score(run_dir, paths) }))
 stopifnot(identical(readLines(cv_file(run_dir, 'scores.csv')), score_before),
           setequal(out('inrange_scores.csv')$model, unique(c('mod8', scores$model[scores$chosen]))))
+# A candidate appended to a finished run: with its rows removed, the fit stage fits only it (both
+# months) and keeps every saved row; a repeat fits nothing.
+stand_in = fit_and_predict; fitted_ids = character()
+fit_and_predict = function(id, month, train, valid) { fitted_ids <<- c(fitted_ids, id); stand_in(id, month, train, valid) }
+files = cv_file(run_dir, paste0('predictions_d1_', months, '.rds'))
+before = lapply(files, readRDS)
+for (i in seq_along(files)) saveRDS(structure(before[[i]][before[[i]]$model != 'loc100_varying', ], holdouts_md5 = holdouts_md5(run_dir)), files[i])
+invisible(capture.output(stage_fit(run_dir, paths, 'd1', months)))
+stopifnot(identical(fitted_ids, rep('loc100_varying', 2)),
+          all(mapply(function(f, b) isTRUE(all.equal(readRDS(f), b, check.attributes = FALSE)), files, before)))
+invisible(capture.output(stage_fit(run_dir, paths, 'd1', months)))
+stopifnot(length(fitted_ids) == 2)
+fit_and_predict = stand_in
 # All fits failed: preserve reports and make no choice. A missing entire candidate row is an error.
 files = cv_file(run_dir, paste0('predictions_d1_', months, '.rds'))
 original = lapply(files, readRDS)
