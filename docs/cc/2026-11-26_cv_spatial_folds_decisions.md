@@ -32,3 +32,12 @@ Chris answered three questions on 29 November, after the check and its two revie
 7. **The check script is trimmed, verified, and then put to him for merging.** Both reviewers' agreed deletion is
    applied, and so are Fable's further trims (121 to 104 lines). It is verified with the spec the reviewers
    agreed.
+
+## 3 December 2026 (Chris)
+
+- **Buffered design: to be built.** Chris wants the full buffered design built after the saved-prediction check below.
+  Whether its score chooses the model or is reported beside the nearby choice is decided after its results.
+- **Saved-prediction check approved, kept lean:** re-score held-back cells under/over 100, 250 and 500 km from
+  training, and plot error semivariograms of held-back cells for the chosen model and its no-location twin, with
+  directions kept separate; evidence for choosing the buffer distance, not a rule for setting it. Design:
+  `2026-12-03_cv_autocorrelation_check_*`. The 250 km judgement stands meanwhile.
