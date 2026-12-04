@@ -53,3 +53,8 @@ the saved-fit check, the per-month common-cell rule. Then the shortest script th
 three runs. No modes, flags or options. Which existing lines of the CV tool move into those functions
 (a refactor that must leave the CV tool's outputs byte-identical) and which lines are new; count the two
 separately.
+
+## Decisions, 4 December 2026 (Chris)
+- Approved the agreed lean design of the reconciliation (`2026-12-04_hemlock_snow_comparison_reconciliation_codex_gpt6astra.md`).
+- Approved the second forcing column from the fitted (deterministic) albedo, beside the saved forcing, using
+  script 8's equation per cell, checked by reproducing the saved steps from the saved albedo (about +15 lines).
