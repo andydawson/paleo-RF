@@ -102,13 +102,6 @@ write_record = function(run_dir, paths, stage) {
                paste('package', packages, versions), paste('seed', names(SEEDS), unlist(SEEDS))), cv_file(run_dir, paste0('record_', stage, '.txt')))
 }
 
-# Great-circle distance (km) from each cell a to the nearest of the cells b (one-degree centres).
-nearest_km = function(ax, ay, bx, by) {
-  r = pi / 180
-  vapply(seq_along(ax), function(i) min(6371 * acos(pmax(-1, pmin(1, sin(ay[i] * r) * sin(by * r) +
-                                                          cos(ay[i] * r) * cos(by * r) * cos((bx - ax[i]) * r))))), 0)
-}
-
 # --- Stage 1: holdouts --------------------------------------------------------------------------
 # Geometry uses each month's actual complete training rows, then remains frozen for every model.
 validation_cells = function(cal, withheld, directions, month, holdout) {
