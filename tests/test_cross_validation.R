@@ -264,4 +264,17 @@ ordered <- rev(CV_MODELS[1:2])
 tie <- cv_choose(list(score = setNames(c(1, 1), ordered), resampled = matrix(1, 3, 2, dimnames = list(NULL, ordered))),
                  coefficients = c(5, 5), eligible = c(TRUE, TRUE))
 stopifnot(tie$model[tie$chosen] == CV_MODELS[1])
+# Semivariogram, by hand: errors +0.1, -0.1, +0.3 at latitudes 0, 1 and 3 on one meridian. The pairs lie
+# 111, 222 and 334 km apart and give (0.2^2)/2 = 0.02, (0.4^2)/2 = 0.08 and 0.02; the 0-100 km bin is empty.
+# A cell withheld by another holdout is never paired with them, however close.
+cells <- data.frame(holdout = c("d1", "d1", "d1", "d2"), month = "jan", x = 0, y = c(0, 1, 3, 0.5))
+sv <- cv_semivariogram(cells, c(.1, -.1, .3, 5))
+d1 <- sv[sv$holdout == "d1", ]
+stopifnot(nrow(d1) == 21, d1$km_to[21] == Inf, identical(d1$pairs[2:4], c(1L, 1L, 1L)), sum(d1$pairs) == 3,
+          isTRUE(all.equal(d1$semivariance[2:4], c(.02, .08, .02))), is.na(d1$semivariance[1]),
+          isTRUE(all.equal(d1$variance[1], .04)), sum(sv$pairs[sv$holdout == "d2"]) == 0)
+# The pair-weighted mean over the bins is the sample variance, pairs beyond 2,000 km (the open bin) included.
+far_cell <- cv_semivariogram(data.frame(holdout = "d1", month = "jan", x = 0, y = c(0, 1, 3, 30)), c(.1, -.1, .3, -.2))
+stopifnot(far_cell$pairs[21] == 3, isTRUE(all.equal(sum(far_cell$pairs * far_cell$semivariance, na.rm = TRUE) / sum(far_cell$pairs),
+                                                    var(c(.1, -.1, .3, -.2)))))
 cat("test_cross_validation: all tests passed\n")
