@@ -58,3 +58,9 @@ separately.
 - Approved the agreed lean design of the reconciliation (`2026-12-04_hemlock_snow_comparison_reconciliation_codex_gpt6astra.md`).
 - Approved the second forcing column from the fitted (deterministic) albedo, beside the saved forcing, using
   script 8's equation per cell, checked by reproducing the saved steps from the saved albedo (about +15 lines).
+
+## Decisions after verification, 4 December 2026 (Chris)
+- Merge approved (verification PASS, report `verification/2026-12-04_hemlock-snow-comparison_report.md`).
+- Report both forcing columns (fitted and saved) side by side, unranked.
+- No marking of weak rows: the coefficient's standard error suffices.
+- The hemlock interval is 6 to 4.5 ka (the three steps ending 5500, 5000 and 4500 BP).
