@@ -43,15 +43,11 @@
 #      the logit scale, with its standard error. It is the whole domain's response to summergreen
 #      replacing evergreen with open land fixed, not a northeast quantity.
 
-source('R/config.R')
-source('R/paths.R')
 source('R/forcing_periods.R')
 source('R/hindcast_comparison.R')
 
 library(dplyr)
 library(mgcv)                       # predict() for the saved fits
-
-HEMLOCK_INTERVAL = c(4500, 6000)    # the steps ending at 5500, 5000 and 4500 BP (protocol 2, section 7)
 
 args = commandArgs(trailingOnly = TRUE)
 if (length(args) != 4) {
@@ -71,7 +67,6 @@ slices = runs[[1]]$cfg$analysis$ages
 
 # Each run's northeast: the fitted and the simulated albedo at the four slices, script 8's steps of the
 # interval, and per cell and month the saved forcing and the forcing from the fitted albedo, summed.
-row_key = function(rows) paste(rows$x, rows$y, rows$year, rows$month)
 northeast_interval = function(rows) rows[separation_northeast(rows) & rows$year >= HEMLOCK_INTERVAL[1] & rows$year <= HEMLOCK_INTERVAL[2], ]
 products = lapply(runs, function(run) {
   point = northeast_interval(read_product(run, 'prediction_point'))

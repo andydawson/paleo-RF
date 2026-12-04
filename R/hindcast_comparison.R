@@ -14,6 +14,11 @@ source('R/run_manifest.R')       # code_version(), for the record; brings load_c
 source('R/cross_validation.R')   # distance and km bands, slice_area_ice(); brings the training range and the regions
 source('R/cv_separation.R')      # the northeast exchanges and their contrasts
 
+HEMLOCK_INTERVAL = c(4500, 6000)    # the steps ending at 5500, 5000 and 4500 BP (protocol 2, section 7)
+
+# A prediction or forcing row's cell, slice and month, to match rows between tables, never by position.
+row_key = function(rows) paste(rows$x, rows$y, rows$year, rows$month)
+
 # --- reading finished runs, and the record of what was read -------------------------------------
 
 # Every file read is noted, so that the record lists it with its MD5 sum and a table can be traced

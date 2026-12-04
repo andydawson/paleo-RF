@@ -72,9 +72,6 @@
 #      6 to 4.5 ka change. The swaps are R/hindcast_comparison.R's modern_swaps(); the historical-size
 #      exchange is the separation test's (protocol 2, section 6; R/cv_separation.R).
 
-source('R/config.R')
-source('R/paths.R')
-source('R/run_manifest.R')          # code_version(), for the record
 source('R/forcing_periods.R')
 source('R/map_helpers.R')
 source('R/hindcast_comparison.R')
@@ -83,7 +80,6 @@ library(dplyr)
 library(ggplot2)
 library(mgcv)                       # predict() for the saved fits
 
-HEMLOCK_INTERVAL = c(4500, 6000)    # the steps ending at 5500, 5000 and 4500 BP (protocol 2, section 7)
 COMPONENTS = c(vegetation = 'veg_part', ice = 'ice_part', total = 'veg_ice_parts')   # script 8's saved variants: the two parts add up to the total
 MAP_SLICES = c(50, 4500, 6000)      # with the oldest slice of the runs, added below
 FIGURE_MONTHS = c(apr = 'April', may = 'May')   # the months of the northeast cover-response figure
@@ -129,8 +125,7 @@ hulls = lapply(setNames(MONTHS, MONTHS), function(month) training_hull(cal[compl
 
 # Past cover and albedo, one row per cell, slice and month, in the baseline's order. Every run must
 # predict for the same cells, slices and cover; rows are matched by cell, slice and month, never by
-# position. `deterministic` is the fitted albedo, `simulated` the pipeline's albedo: one column per run.
-row_key = function(rows) paste(rows$x, rows$y, rows$year, rows$month)
+# position (row_key()). `deterministic` is the fitted albedo, `simulated` the pipeline's albedo: one column per run.
 albedo = read_product(runs[[baseline]], 'prediction_point')[, c('year', 'x', 'y', 'elev', 'OL', 'ET', 'ST', 'month')]
 deterministic = simulated = matrix(NA_real_, nrow(albedo), length(runs), dimnames = list(NULL, names(runs)))
 for (name in names(runs)) {
