@@ -1,5 +1,6 @@
 # Setting finished pipeline runs side by side: the arithmetic of tools/compare_cv_hindcasts.R
-# (cross-validation protocol 2, section 7: docs/cc/2026-11-06_cv_protocol_v2.md).
+# (cross-validation protocol 2, section 7: docs/cc/2026-11-06_cv_protocol_v2.md) and of
+# tools/compare_hemlock_snow.R (all-days, snowy and snow-free runs over the hemlock decline).
 #
 # Why functions: the tool's tables are read as evidence of what the choice of calibration model does
 # to the hindcast. The regional means, the part of each that rests on cover mixes outside the
@@ -225,3 +226,20 @@ reach_by_direction = function(distance, direction, validation) {
   tested = tapply(validation$max_cover_distance_nearby, validation$own_direction, max, na.rm = TRUE)
   data.frame(direction = names(reach), farthest = as.vector(reach), tested = as.vector(tested[names(reach)]))
 }
+
+# --- the hemlock snow comparison (tools/compare_hemlock_snow.R) ----------------------------------
+
+# Script 8's vegetation forcing of one step (rf_<kernel>_veg_part, from alb_diff_veg_part of
+# R/differences.R): the albedo change, younger minus older, on the older slice's ice-free share,
+# times the kernel (W/m2 per 0.01 albedo, hence the 100). The kernels are negative, so a brighter
+# surface gives a negative forcing (cooling).
+vegetation_forcing = function(young, old, ice_frac_old, kernel) (young - old) * (1 - ice_frac_old) * 100 * kernel
+
+# The runs that have a month: those whose settings (analysis$months) include it. The snowy run has no
+# July or August fits, so those months compare the other runs rather than being left out.
+runs_with_month = function(runs, month) names(runs)[sapply(runs, function(run) month %in% run$cfg$analysis$months)]
+
+# The cells with a finite sum over the interval in every one of the given runs, in one month: the
+# common cells that give the runs' means one denominator. `sums`: one table per run from
+# period_cell_months(); a cell missing a step there has no row, or no value.
+common_cells = function(sums, month) Reduce(intersect, lapply(sums, function(s) s$cell_id[s$month == month & is.finite(s$value)]))
