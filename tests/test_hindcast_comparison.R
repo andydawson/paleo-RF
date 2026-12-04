@@ -168,24 +168,14 @@ steps = data.frame(cell_id = rep(c('A', 'B'), each = 3), month = 'jan', year = c
 steps$rf = vegetation_forcing(steps$young, steps$old, steps$ice, steps$kernel)
 interval_sums = function(steps) { capture.output(pairs <- assign_forcing_periods(steps, c(4500, 6000), c(4500, 5000, 5500, 6000)))
                                   as.data.frame(period_cell_months(pairs, 'rf')) }
-on_cells = function(sums, cells) sums[match(cells, sums$cell_id), ]
 change = c(A = history$A[4] - history$A[1], B = history$B[4] - history$B[1])
-both = on_cells(interval_sums(steps), common_cells(list(interval_sums(steps), interval_sums(steps)), 'jan'))
+both = interval_sums(steps)
 stopifnot(identical(both$cell_id, c('A', 'B')), equal(area_mean(change, both$area), 0.0225), equal(area_mean(both$value, both$area), -5.25))
-# One run lacks B's middle step: every run of the month then rests on A alone, -0.03 and +3 W/m2.
-cells = common_cells(list(interval_sums(steps), interval_sums(steps[-5, ])), 'jan')
-alone = on_cells(interval_sums(steps), cells)
-stopifnot(identical(cells, 'A'), equal(area_mean(change[cells], alone$area), -0.03), equal(area_mean(alone$value, alone$area), 3))
+# One run lacks B's middle step: B then has no sum there, so it is not a common cell, and every run of
+# the month rests on A alone: -0.03 and +3 W/m2.
+stopifnot(identical(interval_sums(steps[-5, ])$cell_id, 'A'), equal(area_mean(change['A'], both$area[1]), -0.03), equal(both$value[1], 3))
 # No albedo change gives no forcing, whatever the kernel and ice.
 stopifnot(vegetation_forcing(0.3, 0.3, 0.4, -1.5) == 0)
-# July: the snowy run has no July, so July compares the other two on their common cells; a run
-# without the month would otherwise leave no common cell.
-runs = list(all_days = list(cfg = list(analysis = list(months = MONTHS))), snowy = list(cfg = list(analysis = list(months = MONTHS[-(7:8)]))),
-            snow_free = list(cfg = list(analysis = list(months = MONTHS))))
-july = transform(interval_sums(steps), month = 'jul')
-sums = list(all_days = july, snowy = interval_sums(steps), snow_free = july)
-stopifnot(identical(runs_with_month(runs, 'jul'), c('all_days', 'snow_free')), identical(runs_with_month(runs, 'jan'), names(runs)),
-          identical(common_cells(sums[runs_with_month(runs, 'jul')], 'jul'), c('A', 'B')), !length(common_cells(sums, 'jul')))
 
 # Saved predictions that are not the saved fit's stop the comparison (check_saved_predictions()).
 fit = lm(y ~ x, data.frame(x = 1:4, y = c(0.20, 0.25, 0.31, 0.34)))

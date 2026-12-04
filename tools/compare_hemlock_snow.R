@@ -31,7 +31,7 @@
 # THE ARITHMETIC
 #   1. The hemlock interval is the three steps ending at 5500, 5000 and 4500 BP. A cell takes part in
 #      a month if it has all three steps with a value in every run that has the month
-#      (assign_forcing_periods(), period_cell_months(), common_cells()); every run's means of that
+#      (assign_forcing_periods(), period_cell_months()); every run's means of that
 #      month then rest on the same cells and the same area.
 #   2. Albedo change: the 4.5 ka albedo minus the 6 ka albedo, cell by cell, area-weighted; from the
 #      fitted albedo and, beside it, from the pipeline's simulated mean.
@@ -101,8 +101,10 @@ products = lapply(runs, function(run) {
 
 results = NULL
 for (month in MONTHS) {
-  present = runs_with_month(runs, month)
-  cells = common_cells(lapply(products[present], function(p) p$saved), month)
+  # The runs whose months include this one (the snowy run has no July or August), and the cells with a
+  # finite sum over the three steps in every one of them: one denominator for every run of the month.
+  present = names(runs)[sapply(runs, function(run) month %in% run$cfg$analysis$months)]
+  cells = Reduce(intersect, lapply(products[present], function(p) p$saved$cell_id[p$saved$month == month & is.finite(p$saved$value)]))
   for (name in present) {
     p = products[[name]]
     xy = p$cell_xy[match(cells, p$cell_xy$cell_id), ]

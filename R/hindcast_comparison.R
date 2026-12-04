@@ -239,12 +239,3 @@ reach_by_direction = function(distance, direction, validation) {
 # times the kernel (W/m2 per 0.01 albedo, hence the 100). The kernels are negative, so a brighter
 # surface gives a negative forcing (cooling).
 vegetation_forcing = function(young, old, ice_frac_old, kernel) (young - old) * (1 - ice_frac_old) * 100 * kernel
-
-# The runs that have a month: those whose settings (analysis$months) include it. The snowy run has no
-# July or August fits, so those months compare the other runs rather than being left out.
-runs_with_month = function(runs, month) names(runs)[sapply(runs, function(run) month %in% run$cfg$analysis$months)]
-
-# The cells with a finite sum over the interval in every one of the given runs, in one month: the
-# common cells that give the runs' means one denominator. `sums`: one table per run from
-# period_cell_months(); a cell missing a step there has no row, or no value.
-common_cells = function(sums, month) Reduce(intersect, lapply(sums, function(s) s$cell_id[s$month == month & is.finite(s$value)]))
