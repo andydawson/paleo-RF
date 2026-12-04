@@ -162,13 +162,15 @@ freeze_generator = function(data, month, fit) {
   generator
 }
 
+# 'varying' plants an evergreen slope that changes sign across the continent, 0.5 z(y) (Chris,
+# 4 December 2026): the truth the varying-coefficient candidate loc100_varying is built for.
 generator_mean = function(data, generator, truth) {
-  if (!truth %in% CV_RECOVERY_TRUTHS) stop('unknown recovery truth: ', truth)
+  if (!truth %in% c(CV_RECOVERY_TRUTHS, 'varying')) stop('unknown recovery truth: ', truth)
   z = function(variable) (data[[variable]] - generator$centre[[variable]]) / generator$scale[[variable]]
   spatial = z('y')
   if (truth == 'shorter') spatial = (spatial + sin(2 * pi * data$y / 4) * cos(2 * pi * data$x / 8) -
                                      generator$centre[['short']]) / generator$scale[['short']]
-  b = if (truth == 'null') 0 else -0.5
+  b = if (truth == 'null') 0 else if (truth == 'varying') 0.5 * z('y') else -0.5
   plogis(generator$a + generator$A * (0.5 * z('OL') + 0.25 * z('elev') + b * z('ET') + spatial))
 }
 
