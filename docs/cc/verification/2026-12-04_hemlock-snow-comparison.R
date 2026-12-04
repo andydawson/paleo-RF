@@ -7,9 +7,11 @@
 #   2. tools/compare_hemlock_snow.R on the all-days, snowy and snow-free runs: 34 rows (the snowy run
 #      has no July or August), the same cells and area for every run of a month, and the all-days rows
 #      equal to the CV tool's own northeast numbers for the same run (loc100_linear), whose predictions
-#      and forcing are byte-identical to the all-days run's.
+#      are byte-identical to the all-days run's and whose forcing agrees with it in value (the two
+#      forcing files' MD5 sums differ).
 # The tool itself stops unless every fit used its month's calibration rows, the saved fitted albedo
-# at the four slices is the fit's, and every saved forcing step is reproduced from the saved albedo.
+# at the four slices is the fit's, every saved forcing step is reproduced from the saved albedo, and
+# the ice-free steps sum to the change between the interval's ends.
 verify    = '/home/expert/Documents/contracting/Andria/paleo-RF-verify'
 cv        = file.path(verify, '1d31cfc/.rundirs/cv2-holdouts/output/cross_validation_v2')
 baseline  = file.path(verify, 'a182855/.rundirs/cv-hindcast-refactor-baseline/comparison')
@@ -49,7 +51,7 @@ cat('hemlock-snow-comparison: every table check passed\\n')
 
 list(
   name    = 'hemlock-snow-comparison',
-  commit  = '30fa212c34d124bd6e6886da1c7aec9ae5887dc5',
+  commit  = '0a531b220d902b4998943a9034117232783bb835',
   config  = 'config.R',
   scripts = character(),
   checks  = list('tests/test_hindcast_comparison.R',
