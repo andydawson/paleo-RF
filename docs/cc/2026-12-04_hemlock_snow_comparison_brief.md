@@ -38,3 +38,18 @@ the check that saved predictions are the saved fit's. Say what to drop for this 
 generalise (e.g. the cross-validation limits table may not apply to snowy/snow-free). Files, and
 +added / -removed lines, counting code, tests, spec and docs. Recommendations do not authorise additions
 beyond Chris's approval above.
+
+## Revision, 4 December 2026 (Chris)
+Astra's first design (a snow-comparison mode inside `tools/compare_cv_hindcasts.R`, +455/-93) was
+rejected. Chris: the code must be reusable and modular, as it has always been meant to be; whether the
+comparison extends the existing tool or is a new one should make little difference, because both should
+call the same reusable functions. Designs must be as simple as possible and must not over-engineer.
+The brief's earlier request for "the smallest change to the tool" was the main session's framing error.
+
+Asked of the revised design: the small functions (in `R/`, mostly `R/hindcast_comparison.R`, reusing
+what exists) that both `tools/compare_cv_hindcasts.R` and this comparison need: reading a run's
+products, the northeast hemlock-interval change per month on a given set of cells, the step-sum check,
+the saved-fit check, the per-month common-cell rule. Then the shortest script that calls them for the
+three runs. No modes, flags or options. Which existing lines of the CV tool move into those functions
+(a refactor that must leave the CV tool's outputs byte-identical) and which lines are new; count the two
+separately.
