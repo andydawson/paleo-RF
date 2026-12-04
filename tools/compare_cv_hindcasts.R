@@ -72,9 +72,6 @@
 #      6 to 4.5 ka change. The swaps are R/hindcast_comparison.R's modern_swaps(); the historical-size
 #      exchange is the separation test's (protocol 2, section 6; R/cv_separation.R).
 
-source('R/config.R')
-source('R/paths.R')
-source('R/run_manifest.R')          # code_version(), for the record
 source('R/forcing_periods.R')
 source('R/map_helpers.R')
 source('R/hindcast_comparison.R')
@@ -83,7 +80,6 @@ library(dplyr)
 library(ggplot2)
 library(mgcv)                       # predict() for the saved fits
 
-HEMLOCK_INTERVAL = c(4500, 6000)    # the steps ending at 5500, 5000 and 4500 BP (protocol 2, section 7)
 COMPONENTS = c(vegetation = 'veg_part', ice = 'ice_part', total = 'veg_ice_parts')   # script 8's saved variants: the two parts add up to the total
 MAP_SLICES = c(50, 4500, 6000)      # with the oldest slice of the runs, added below
 FIGURE_MONTHS = c(apr = 'April', may = 'May')   # the months of the northeast cover-response figure
@@ -101,19 +97,8 @@ dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
 # --- the runs and what they share -----------------------------------------------------------------
 
-# Every file read is noted, for the record of inputs.
-FILES_READ = character()
-read_noted = function(file, reader = readRDS) {
-  if (!file.exists(file)) stop('missing input: ', file, call. = FALSE)
-  FILES_READ <<- union(FILES_READ, file)
-  reader(file)
-}
-read_product = function(run, id, month = NULL, reader = readRDS) read_noted(path_file(run$paths, id, month = month), reader)
-open_run = function(dir) {
-  cfg = read_noted(file.path(dir, 'config_used.R'), function(file) load_config(file, command$fill_missing))
-  list(dir = dir, cfg = cfg, paths = c(redirected_paths(dir), list(tag = ALBEDO_TAG)))
-}
-runs = lapply(args[-(1:2)], open_run)
+# The runs are read with read_noted(), read_product() and open_run() (R/hindcast_comparison.R).
+runs = lapply(args[-(1:2)], open_run, command$fill_missing)
 names(runs) = sapply(runs, function(run) run$cfg$analysis$calibration$model_id)
 baseline = names(runs)[1]
 others = names(runs)[-1]
@@ -140,8 +125,7 @@ hulls = lapply(setNames(MONTHS, MONTHS), function(month) training_hull(cal[compl
 
 # Past cover and albedo, one row per cell, slice and month, in the baseline's order. Every run must
 # predict for the same cells, slices and cover; rows are matched by cell, slice and month, never by
-# position. `deterministic` is the fitted albedo, `simulated` the pipeline's albedo: one column per run.
-row_key = function(rows) paste(rows$x, rows$y, rows$year, rows$month)
+# position (row_key()). `deterministic` is the fitted albedo, `simulated` the pipeline's albedo: one column per run.
 albedo = read_product(runs[[baseline]], 'prediction_point')[, c('year', 'x', 'y', 'elev', 'OL', 'ET', 'ST', 'month')]
 deterministic = simulated = matrix(NA_real_, nrow(albedo), length(runs), dimnames = list(NULL, names(runs)))
 for (name in names(runs)) {
@@ -363,8 +347,7 @@ for (month in MONTHS) {
     # The saved fitted albedo at both ends of the interval is this fit's: script 6 predicted from the
     # model script 5 passed on, and the table's 6 to 4.5 ka change uses both ends.
     ends_rows = c(r6, r4.5)
-    if (max(abs(as.numeric(predict(fit, cells_at(ends_rows), type = 'response')) - fitted[ends_rows])) > 1e-8)
-      stop('run ', name, ', ', month, ': the saved 6 or 4.5 ka predictions are not those of the saved prediction fit', call. = FALSE)
+    check_saved_predictions(fit, cells_at(ends_rows), fitted[ends_rows], sprintf('run %s, %s, 6 and 4.5 ka', name, month))
     swap = lapply(swaps, function(exchange) exchange_contrast(fit, exchange))
     exchange = exchange_contrast(fit, historical)
     northeast_table = rbind(northeast_table, data.frame(
@@ -372,8 +355,8 @@ for (month in MONTHS) {
       evergreen_low = low, evergreen_high = high, observed_albedo_min = observed[1], observed_albedo_max = observed[2],
       albedo_6ka = sum(weight * fitted[r6]), albedo_4.5ka = sum(weight * fitted[r4.5]),
       position_4.5ka = range_position(sum(weight * fitted[r4.5]), observed[1], observed[2]),
-      change_6_to_4.5ka = sum(weight * (fitted[r4.5] - fitted[r6])),
-      change_6_to_4.5ka_simulated = sum(weight * (simulated[r4.5, name] - simulated[r6, name])),
+      change_6_to_4.5ka = area_mean(fitted[r4.5] - fitted[r6], area),
+      change_6_to_4.5ka_simulated = area_mean(simulated[r4.5, name] - simulated[r6, name], area),
       outside_share_6ka = sum(weight[albedo$outside[r6]]), outside_share_4.5ka = sum(weight[albedo$outside[r4.5]]),
       outside_share_any_slice = sum(weight[outside_any]), max_outside_distance = distance_any, outside_band = outside_band(distance_any),
       swap_columns('swap_50bp', swap[['50 BP']], swap_reach[['50 BP']]), swap_columns('swap_6ka', swap[['6 ka']], swap_reach[['6 ka']]),
@@ -421,11 +404,6 @@ northeast_reach = sprintf(paste('In the northeast over the hemlock interval (6, 
 # --- the tables, each with its header ---------------------------------------------------------------
 
 ka = function(age) paste(age / 1000, 'ka')
-write_table = function(table, name, header) {
-  file = file.path(out_dir, name)
-  writeLines(paste('#', header), file)
-  suppressWarnings(write.table(table, file, append = TRUE, sep = ',', row.names = FALSE, qmethod = 'double'))
-}
 
 # Kernels need not cover the same cells: where a kernel has no value in a cell and month, its mean
 # there rests on fewer cells than the others' (CACK in the north in winter). Said from the table's own
@@ -448,13 +426,13 @@ support_lines = c(
   'max_outside_distance and outside_band: the largest distance outside (cover-triangle units; 0.05 is about 5 percentage points of cover) and its band.',
   paste('Compare the distances with validation_and_tested_limits.csv: for each direction in which past cover leaves today\'s range (described in words there),',
         'the farthest the cross-validation tested near training. A limit applies to its own direction only; these tables do not say in which direction a mix leaves the range.'))
-write_table(albedo_table, 'albedo_by_month_slice.csv', c(
+write_table(albedo_table, file.path(out_dir, 'albedo_by_month_slice.csv'), c(
   'The pipeline\'s albedo (the mean of the simulated albedo, which the forcing is made from), by region, slice (age_bp, years BP) and month.',
   'SIGNS: albedo is a fraction, 0 to 1; a positive albedo_difference means the run is BRIGHTER than the baseline.',
   run_line,
   'Regional means weigh each cell by its area times its ice-free fraction, over the same cells for every run; "annual" is the mean over the twelve months.',
   sprintf('The study area is the cells of the forcing table; the oldest slice is %s BP.', max(slices)), support_lines))
-write_table(forcing_table, 'forcing_by_period.csv', c(
+write_table(forcing_table, file.path(out_dir, 'forcing_by_period.csv'), c(
   'Forcing by region, period, month and kernel, in W/m2 averaged over the region (script 9\'s domain mean, not a global equivalent); the vegetation part, the ice part and the total side by side.',
   'SIGNS: a positive forcing is WARMING (the surface darkened from the older to the younger end); a positive ..._forcing_difference means more warming than the baseline.',
   run_line,
@@ -468,12 +446,12 @@ write_table(forcing_table, 'forcing_by_period.csv', c(
         'The study-area means reproduce script 9\'s domain means (the total for each kernel, the HadGEM3 parts) and script 10\'s monthly means with its latitude bands combined.'),
   'area_m2: the area of the cells with a value.', kernel_coverage(forcing_table),
   '<part>_outside_part: the part of <part>_forcing that comes from cells outside the training range.', support_lines))
-write_table(geography, 'geographic_support_by_month.csv', c(
+write_table(geography, file.path(out_dir, 'geographic_support_by_month.csv'), c(
   'The hindcast\'s geographic support by month, to read beside the cover-range flag of the other tables.',
   'The calibration has no albedo for a cell in a month with too little sun there, so each month is fitted on its own cells (fitting_cells; the northernmost at northernmost_fitting_latitude, degrees N).',
   'cells_without_fitting_cell: past cells of the region with no fitting cell at their own place that month; cells_north_of_fitting: those north of every fitting cell. There the location term is applied beyond its data.',
   'Area shares are of the region\'s past cells (past_cells: the study area is the cells of the forcing table).'))
-write_table(northeast_table, 'northeast_by_month.csv', c(
+write_table(northeast_table, file.path(out_dir, 'northeast_by_month.csv'), c(
   'The northeast (80 to 66 W, 40 to 48 N) over the hemlock decline, by month and run. Fitted albedo (no simulation) unless a column says simulated; area-weighted over the region\'s cells.',
   'SIGNS: every change, swap and exchange is positive when the surface gets BRIGHTER.',
   run_line,
@@ -485,7 +463,7 @@ write_table(northeast_table, 'northeast_by_month.csv', c(
   'outside_share_*: the share of the region\'s area whose actual past mix is outside the month\'s training range at 6 ka, at 4.5 ka, and at any of 6, 5.5, 5 and 4.5 ka; swap_*_outside_share: with either end of the swap outside.',
   'swap_*_max_outside_distance: the largest distance outside at either end of the swap; swap_*_high_evergreen_max_distance and swap_*_low_evergreen_max_distance: at each end (0: that end is inside everywhere).',
   'The matching northeast forcing is in forcing_by_period.csv (region northeast).', support_lines[3:4], northeast_reach))
-write_table(validation, 'validation_and_tested_limits.csv', c(
+write_table(validation, file.path(out_dir, 'validation_and_tested_limits.csv'), c(
   'The cross-validation\'s errors and tested limits, to read beside the outside distances of the other tables (protocol 2, section 7).',
   'For each direction in which past cover leaves today\'s range (own_direction) and band of distance outside (cover_band): each model\'s error on the withheld cells less than 250 km from training.',
   'direction_in_words: the cover that falls most and the cover that rises most along the direction (its angle on the cover triangle is in the cross-validation\'s directions.csv).',
@@ -568,17 +546,11 @@ ggsave(file.path(out_dir, 'northeast_cover_response_apr_may.png'), width = 12, h
 
 # --- the record ----------------------------------------------------------------------------------------
 
-version = code_version('config.R')
-packages = c('mgcv', 'sf', 'dplyr', 'ggplot2')
-writeLines(c(paste('time:', format(Sys.time(), tz = 'UTC', usetz = TRUE)),
-             paste('commit:', version$commit), paste('branch:', version$branch), paste('uncommitted changes:', version$dirty),
-             paste('R', getRversion()), paste('package', packages, sapply(packages, function(p) as.character(utils::packageVersion(p)))),
-             sprintf('run %s%s: %s', names(runs), ifelse(names(runs) == baseline, ' (baseline)', ''), sapply(runs, function(run) run$dir)),
-             paste('cross-validation output:', cv_dir),
-             sprintf('cell-slice-months: %d predicted, %d in the study area, %d of those under ice entirely (no weight)',
-                     nrow(albedo), sum(in_study_area), sum(albedo$weight[in_study_area] == 0)),
-             paste('input', FILES_READ, tools::md5sum(FILES_READ))),
-           file.path(out_dir, 'record.txt'))
+write_record(file.path(out_dir, 'record.txt'), c('mgcv', 'sf', 'dplyr', 'ggplot2'), c(
+  sprintf('run %s%s: %s', names(runs), ifelse(names(runs) == baseline, ' (baseline)', ''), sapply(runs, function(run) run$dir)),
+  paste('cross-validation output:', cv_dir),
+  sprintf('cell-slice-months: %d predicted, %d in the study area, %d of those under ice entirely (no weight)',
+          nrow(albedo), sum(in_study_area), sum(albedo$weight[in_study_area] == 0))))
 
 options(width = 200)
 cat('\nNortheast, 6 to 4.5 ka (positive = brighter):\n')
