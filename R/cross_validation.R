@@ -17,6 +17,7 @@
 
 source('R/training_support.R')
 source('R/regions.R')   # the northeast box, for the by-region report
+source('R/calibration_fit.R')
 
 CV_CUTS           = c(0.8, 0.7, 0.9)            # percentile of the cut: the 80th, else the 70th or 90th if infeasible
 CV_DISTANCE_BANDS = c(0, 0.02, 0.05, 0.10, Inf) # distance outside the training range, cover-triangle units
@@ -152,11 +153,26 @@ nearest_direction = function(angle, directions) {
 # the rule for the past mixes too (protocol, section 6, amended 3 November). One function, so that the
 # holdouts stage (which withheld cells the score uses) and the fit and score stages group alike.
 withheld_departure = function(valid, hull, directions, month) {
+  if (!nrow(valid))
+    return(data.frame(outside = logical(), distance = numeric(), angle = numeric(), own_direction = character(), group = character()))
   support = training_support(valid, hull)
   angle = departure_angle(valid, hull)
   own_direction = nearest_direction(angle, directions)
   data.frame(outside = support$outside, distance = support$distance_outside, angle = angle, own_direction = own_direction,
              group = paste(rep(month, nrow(valid)), own_direction, distance_band(support$distance_outside)))
+}
+
+# Geometry uses each month's actual complete training rows, then remains frozen for every model.
+validation_cells = function(cal, withheld, directions, month, holdout, excluded = withheld) {
+  complete = complete_rows(cal, month)
+  train = cal[complete & !excluded, ]
+  valid = cal[complete & withheld, ]
+  departure = withheld_departure(valid, training_hull(train), directions, month)
+  data.frame(holdout = rep(holdout, nrow(valid)), month = rep(month, nrow(valid)),
+             calibration_row = which(complete & withheld),
+             x = valid$x, y = valid$y, OL = valid$OL, ET = valid$ET, ST = valid$ST,
+             departure[, c('outside', 'distance', 'angle', 'own_direction', 'group')],
+             km = nearest_km(valid$x, valid$y, train$x, train$y), observed = valid[[month]])
 }
 
 # Which cells a direction's holdout withholds: those beyond the `cut` percentile of the modern
@@ -391,6 +407,92 @@ cv_nearby_coverage = function(rows, target) {
     cell_month_holdouts = length(i), cells = nrow(unique(selected[i, c('x', 'y')])),
     blocks = length(unique(cv_block(selected$x[i], selected$y[i]))), max_cover_distance_nearby = max(selected$distance[i]))))
   merge(counts, cv_weight_share(selected$group, target, bands), sort = FALSE)
+}
+
+# One candidate in one holdout-month: fitted on the training rows (one retry at a higher step limit
+# if it has not converged), then its predictions for the withheld rows. A fit that fails outright is
+# recorded, not dropped: its predictions are missing and its status says why (protocol, section 5).
+fit_and_predict = function(id, month, train, valid) {
+  started = Sys.time()
+  result = fit_calibration_retry(id, month, train)
+  predicted = rep(NA_real_, nrow(valid))
+  if (result$converged) {
+    predicted = tryCatch(as.numeric(stats::predict(result$fit, valid, type = 'response')), error = function(e) {
+      result$converged <<- FALSE
+      result$status <<- paste('ERROR predicting:', conditionMessage(e))
+      rep(NA_real_, nrow(valid))
+    })
+  }
+  cat(sprintf('%s %s: %.1f min; %s\n', month, id, as.numeric(difftime(Sys.time(), started, units = 'mins')), result$status))
+  attempts = paste(sprintf('%d (maxit %d): %s', result$attempts$attempt, result$attempts$maxit, result$attempts$status), collapse = ' | ')
+  out = data.frame(model = id, predicted = predicted, converged = result$converged, status = result$status,
+                   warnings = result$warnings, retries = result$retries, attempts = attempts)
+  if (!is.null(result$fit)) attr(out, 'fit_summary') = calibration_fit_summary(result$fit)
+  out
+}
+
+cv_fit_split = function(holdout, month, models, train, valid, cells, file, summary_file, fitted_against) {
+  # Keep the fits saved for these same holdouts (failed ones included) and fit only the missing
+  # models: appending a candidate then refits nothing else, and a repeat fits nothing.
+  predictions = summaries = NULL
+  saved = if (file.exists(file)) readRDS(file)
+  if (identical(attr(saved, 'holdouts_md5'), fitted_against)) {
+    predictions = saved
+    if (file.exists(summary_file)) summaries = utils::read.csv(summary_file)
+  }
+  to_fit = setdiff(models, predictions$model)
+  if (!length(to_fit)) { cat(holdout, month, ': every model already fitted\n'); return(invisible(FALSE)) }
+  for (id in to_fit) {
+    prediction = fit_and_predict(id, month, train, valid)
+    summary = attr(prediction, 'fit_summary')
+    if (!is.null(summary)) summaries = rbind(summaries, data.frame(holdout = holdout, month = month, model = id, summary))
+    predictions = rbind(predictions, cbind(cells, prediction))
+    saveRDS(structure(predictions, holdouts_md5 = fitted_against), file)
+    if (!is.null(summaries)) utils::write.csv(summaries, summary_file, row.names = FALSE)
+  }
+  invisible(TRUE)
+}
+
+cv_fit_status = function(predictions) {
+  if (is.null(predictions))
+    return(data.frame(holdout = character(), month = character(), model = character(), converged = logical(),
+                      status = character(), warnings = character(), retries = integer(), attempts = character()))
+  unique(predictions[, intersect(c('holdout', 'month', 'model', 'converged', 'status', 'warnings', 'retries', 'attempts'), names(predictions))])
+}
+
+# Keep the score's selection tied to the frozen rows, even when the predictions arrive in a different order.
+cv_score_predictions = function(predictions, frozen, target, selected, seed) {
+  if (!nrow(frozen) && !NROW(predictions)) {
+    scored = cv_score(data.frame(), target, CV_MODELS, seed)
+    choice = cv_choose(scored, CV_COEFFICIENTS, rep(FALSE, length(CV_MODELS)))
+    choice$represented = 0
+    choice$missing = 1
+    return(list(choice = choice))
+  }
+  key = function(r) paste(r$holdout, r$month, r$calibration_row)
+  for (m in CV_MODELS) {
+    r = predictions[predictions$model == m, ]
+    if (nrow(r) != nrow(frozen) || anyDuplicated(key(r)) || !setequal(key(r), key(frozen)))
+      stop('a candidate does not contain every frozen validation row: ', m)
+    common = frozen[match(key(r), key(frozen)), ]
+    if (!isTRUE(all.equal(r[, names(common)], common, check.attributes = FALSE, tolerance = 0)))
+      stop('prediction geometry differs from the frozen validation rows: ', m)
+  }
+  ids = c('holdout', 'month', 'calibration_row', 'x', 'y', 'own_direction', 'group', 'km', 'distance')
+  valid_prediction = predictions$converged & is.finite(predictions$predicted)
+  errors = wide_by_model(predictions, ids, ifelse(valid_prediction, (predictions$predicted - predictions$observed)^2, NA), CV_MODELS)
+  signed = wide_by_model(predictions, ids, ifelse(valid_prediction, predictions$predicted - predictions$observed, NA), CV_MODELS)
+  errors$block = cv_block(errors$x, errors$y)
+  selected = selected[match(key(errors), key(frozen))]
+  scored = cv_score(errors[selected, ], target, CV_MODELS, seed = seed)
+  converged = vapply(CV_MODELS, function(m) all(valid_prediction[predictions$model == m]), TRUE)
+  choice = cv_choose(scored, CV_COEFFICIENTS, eligible = converged)   # holdouts saved before a candidate was appended lack its count
+  choice$represented = scored$represented
+  choice$missing = 1 - scored$represented
+  choice$selection_rmse_se = apply(sqrt(scored$resampled), 2, stats::sd)
+  choice$resamples_missing_a_group = scored$resamples_missing_a_group
+  choice$comparison_complete = converged[['mod8']]
+  list(choice = choice, errors = errors, signed = signed, valid_prediction = valid_prediction, converged = converged)
 }
 
 # One squared error (or other `value`) per row of `ids` and one column per model; a model with no row

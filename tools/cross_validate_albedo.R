@@ -27,7 +27,6 @@ source('R/paths.R')                 # brings R/model_registry.R
 source('R/random.R')
 source('R/run_manifest.R')         # code_version(), for the record of each stage
 source('R/cross_validation.R')
-source('R/calibration_fit.R')
 
 CV_SEED        = 1549466984         # the refit runs' fixed seed (Chris, 31 October 2026)
 LOW_OPEN_LAND  = 0.2                # protocol 2 evergreen-share diagnostic
@@ -106,18 +105,6 @@ write_record = function(run_dir, paths, stage) {
 }
 
 # --- Stage 1: holdouts --------------------------------------------------------------------------
-# Geometry uses each month's actual complete training rows, then remains frozen for every model.
-validation_cells = function(cal, withheld, directions, month, holdout) {
-  complete = complete_rows(cal, month)
-  train = cal[complete & !withheld, ]
-  valid = cal[complete & withheld, ]
-  departure = withheld_departure(valid, training_hull(train), directions, month)
-  data.frame(holdout = holdout, month = month, calibration_row = which(complete & withheld),
-             x = valid$x, y = valid$y, OL = valid$OL, ET = valid$ET, ST = valid$ST,
-             departure[, c('outside', 'distance', 'angle', 'own_direction', 'group')],
-             km = nearest_km(valid$x, valid$y, train$x, train$y), observed = valid[[month]])
-}
-
 # Group coverage is fixed from geometry; model failures never redefine its scoring denominator.
 coverage_table = function(rows, target) {
   groups = target
@@ -272,28 +259,6 @@ plot_directions = function(cal, outside, directions, membership, file) {
 
 # --- Stage 2: fits ------------------------------------------------------------------------------
 
-# One candidate in one holdout-month: fitted on the training rows (one retry at a higher step limit
-# if it has not converged), then its predictions for the withheld rows. A fit that fails outright is
-# recorded, not dropped: its predictions are missing and its status says why (protocol, section 5).
-fit_and_predict = function(id, month, train, valid) {
-  started = Sys.time()
-  result = fit_calibration_retry(id, month, train)
-  predicted = rep(NA_real_, nrow(valid))
-  if (result$converged) {
-    predicted = tryCatch(as.numeric(stats::predict(result$fit, valid, type = 'response')), error = function(e) {
-      result$converged <<- FALSE
-      result$status <<- paste('ERROR predicting:', conditionMessage(e))
-      rep(NA_real_, nrow(valid))
-    })
-  }
-  cat(sprintf('%s %s: %.1f min; %s\n', month, id, as.numeric(difftime(Sys.time(), started, units = 'mins')), result$status))
-  attempts = paste(sprintf('%d (maxit %d): %s', result$attempts$attempt, result$attempts$maxit, result$attempts$status), collapse = ' | ')
-  out = data.frame(model = id, predicted = predicted, converged = result$converged, status = result$status,
-                   warnings = result$warnings, retries = result$retries, attempts = attempts)
-  if (!is.null(result$fit)) attr(out, 'fit_summary') = calibration_fit_summary(result$fit)
-  out
-}
-
 stage_fit = function(run_dir, paths, holdout, months, fill_missing = FALSE) {
   cal = readRDS(path_file(paths, 'calibration_table'))
   fitted_against = holdouts_md5(run_dir)
@@ -319,25 +284,8 @@ stage_fit = function(run_dir, paths, holdout, months, fill_missing = FALSE) {
     valid = cal[cells$calibration_row, ]
     file = cv_file(run_dir, sprintf('predictions_%s_%s.rds', holdout, m))
     summary_file = cv_file(run_dir, sprintf('fit_summary_%s_%s.csv', holdout, m))
-    # Keep the fits saved for these same holdouts (failed ones included) and fit only the missing
-    # models: appending a candidate then refits nothing else, and a repeat fits nothing.
-    predictions = summaries = NULL
-    saved = if (file.exists(file)) readRDS(file)
-    if (identical(attr(saved, 'holdouts_md5'), fitted_against)) {
-      predictions = saved
-      if (file.exists(summary_file)) summaries = utils::read.csv(summary_file)
-    }
-    to_fit = setdiff(models, predictions$model)
-    if (!length(to_fit)) { cat(holdout, m, ': every model already fitted\n'); next }
-    for (id in to_fit) {
-      prediction = fit_and_predict(id, m, train, valid)
-      summary = attr(prediction, 'fit_summary')
-      if (!is.null(summary)) summaries = rbind(summaries, data.frame(holdout = holdout, month = m, model = id, summary))
-      predictions = rbind(predictions, cbind(cells, prediction))
-      saveRDS(structure(predictions, holdouts_md5 = fitted_against), file)
-      if (!is.null(summaries)) utils::write.csv(summaries, summary_file, row.names = FALSE)
-    }
-    write_record(run_dir, paths, sprintf('fit_%s_%s', holdout, m))
+    if (cv_fit_split(holdout, m, models, train, valid, cells, file, summary_file, fitted_against))
+      write_record(run_dir, paths, sprintf('fit_%s_%s', holdout, m))
   }
 }
 
@@ -397,10 +345,7 @@ stage_score = function(run_dir, paths, fill_missing = FALSE) {
   needed = holdouts$feasibility[holdouts$feasibility$feasible, c('holdout', 'month')]
   target = holdouts$target
   if (!nrow(needed)) {
-    scored = cv_score(data.frame(), target, CV_MODELS, SEEDS$resample)
-    choice = cv_choose(scored, CV_COEFFICIENTS, rep(FALSE, length(CV_MODELS)))
-    choice$represented = 0
-    choice$missing = 1
+    choice = cv_score_predictions(NULL, data.frame(), target, logical(), SEEDS$resample)$choice
     utils::write.csv(choice, cv_file(run_dir, 'scores.csv'), row.names = FALSE)
     write_record(run_dir, paths, 'score')
     cat('No useful comparison is feasible; no configuration chosen.\n')
@@ -410,33 +355,15 @@ stage_score = function(run_dir, paths, fill_missing = FALSE) {
   if (!all(file.exists(files))) stop('missing fits (run the fit stage first): ', paste(basename(files[!file.exists(files)]), collapse = ', '))
   predictions = read_predictions(run_dir, files)
   frozen = holdouts$validation[holdouts$validation$feasible, ]
-  key = function(r) paste(r$holdout, r$month, r$calibration_row)
-  for (m in CV_MODELS) {
-    r = predictions[predictions$model == m, ]
-    if (nrow(r) != nrow(frozen) || anyDuplicated(key(r)) || !setequal(key(r), key(frozen)))
-      stop('a candidate does not contain every frozen validation row: ', m)
-    common = frozen[match(key(r), key(frozen)), ]
-    if (!isTRUE(all.equal(r[, names(common)], common, check.attributes = FALSE, tolerance = 0)))
-      stop('prediction geometry differs from the frozen validation rows: ', m)
-  }
-  ids = c('holdout', 'month', 'x', 'y', 'own_direction', 'group', 'km', 'distance')
-  valid_prediction = predictions$converged & is.finite(predictions$predicted)
-  errors = wide_by_model(predictions, ids, ifelse(valid_prediction, (predictions$predicted - predictions$observed)^2, NA), CV_MODELS)
-  signed = wide_by_model(predictions, ids, ifelse(valid_prediction, predictions$predicted - predictions$observed, NA), CV_MODELS)
-  errors$block = cv_block(errors$x, errors$y)
-  selected = cv_scoring_rows(errors, target)
-  scored = cv_score(errors[selected, ], target, CV_MODELS, seed = SEEDS$resample)
-  converged = vapply(CV_MODELS, function(m) all(valid_prediction[predictions$model == m]), TRUE)
-  choice = cv_choose(scored, CV_COEFFICIENTS, eligible = converged)   # holdouts saved before a candidate was appended lack its count
-  choice$represented = scored$represented
-  choice$missing = 1 - scored$represented
-  choice$selection_rmse_se = apply(sqrt(scored$resampled), 2, stats::sd)
-  choice$resamples_missing_a_group = scored$resamples_missing_a_group
-  choice$comparison_complete = converged[['mod8']]
+  result = cv_score_predictions(predictions, frozen, target, cv_scoring_rows(frozen, target), SEEDS$resample)
+  choice = result$choice
+  errors = result$errors
+  signed = result$signed
+  valid_prediction = result$valid_prediction
+  converged = result$converged
   utils::write.csv(choice, cv_file(run_dir, 'scores.csv'), row.names = FALSE)
   utils::write.csv(coverage_table(errors, target), cv_file(run_dir, 'groups.csv'), row.names = FALSE)
-  fitted = unique(predictions[, intersect(c('holdout', 'month', 'model', 'converged', 'status', 'warnings', 'retries', 'attempts'), names(predictions))])
-  utils::write.csv(fitted, cv_file(run_dir, 'fit_status.csv'), row.names = FALSE)
+  utils::write.csv(cv_fit_status(predictions), cv_file(run_dir, 'fit_status.csv'), row.names = FALSE)
   tested_months = data.frame(month = holdouts$months, tuned = holdouts$months %in% needed$month)
   utils::write.csv(tested_months, cv_file(run_dir, 'tuned_months.csv'), row.names = FALSE)
 

@@ -163,5 +163,78 @@ invisible(capture.output(withCallingHandlers(stage_score(run_dir, paths, fill_mi
                                              warning = function(w) { warned <<- c(warned, conditionMessage(w)); invokeRestart('muffleWarning') })))
 stopifnot(length(warned) == 1, grepl(cv_file(run_dir, 'holdouts.rds'), warned, fixed = TRUE),
           grepl('analysis$ice$fraction_source = "dalton_ice"', warned, fixed = TRUE), identical(holdouts_md5(run_dir), saved_md5))
+
+# Four separated tail groups. Three represent target weight in enough distinct blocks.
+suppressMessages(source('tools/cross_validate_buffered.R'))
+fit_and_predict = function(...) stop('prepare must not fit a model')
+grid = expand.grid(x = seq(-129.5, -75.5), y = seq(23.5, 37.5))
+tail = do.call(rbind, lapply(c(-130, -100, -70, -40), function(x)
+  expand.grid(x = x + c(-.5, .5), y = c(40.5, 44.5, 45.5))))
+ring = nrow(grid) + 1:3
+cal = rbind(grid, data.frame(x = c(-129.5, -126.5, -129.5), y = c(47.5, 45.5, 48.5)), tail)
+withheld = seq_len(nrow(cal)) > max(ring)
+cal$elev = seq_len(nrow(cal))
+cal$ET = rep(c(.3, .3, .45), length.out = nrow(cal))
+cal$OL = rep(c(.15, .55, .275), length.out = nrow(cal))
+cal$ET[ring[1]] = .5
+cal$OL[ring[1]] = .25
+cal$ET[withheld] = c(.56, rep(.7, 5), rep(.56, 3), rep(.7, 9), rep(.53, 6))
+cal$OL[withheld] = (1 - cal$ET[withheld]) / 2
+cal$ST = 1 - cal$OL - cal$ET
+cal$jan = cal$feb = .2
+anchor = which(cal$x == -129.5 & cal$y == 45.5)
+cal$feb[anchor] = NA_real_
+directions = data.frame(direction = 'd1', angle = 90)
+nearby = do.call(rbind, lapply(months, function(m) validation_cells(cal, withheld, directions, m, 'd1')))
+target = data.frame(group = as.vector(outer(months, c('d1 [0.05,0.1)', 'd1 [0.1,Inf)'), paste)), weight = 1)
+saveRDS(cal, path_file(paths, 'calibration_table'))
+saveRDS(list(protocol_version = 2L, models = CV_MODELS, terms = vapply(CV_MODELS, calibration_terms, ''),
+             directions = directions, membership = data.frame(cal[c('x', 'y')], d1 = withheld),
+             feasibility = data.frame(holdout = 'd1', month = months, cut = .8),
+             validation = nearby, target = target, months = months, analysis = run_config(run_dir)$analysis,
+             md5 = unname(input_md5(paths))), cv_file(run_dir, 'holdouts.rds'))
+zero_dir = file.path(dirname(run_dir), 'zero')
+buffer_dir = file.path(dirname(run_dir), 'buffered')
+invisible(capture.output({
+  stage_buffered_prepare(run_dir, zero_dir, 0)
+  stage_buffered_prepare(run_dir, buffer_dir, 250)
+}))
+zero = readRDS(cv_file(zero_dir, 'holdouts.rds'))
+buffered = readRDS(cv_file(buffer_dir, 'holdouts.rds'))
+stopifnot(length(buffered$groups) == 4, all(Reduce(`+`, buffered$groups) == withheld))
+split = names(buffered$groups)[vapply(buffered$groups, function(g) g[anchor], TRUE)]
+jan = buffered$splits[[split]]$jan
+feb = buffered$splits[[split]]$feb
+# North 222 km and east 234 km leave. North 334 km stays. In February the missing anchor
+# is the only group member near the east neighbour, which still leaves.
+group = buffered$groups[[split]] & seq_len(nrow(cal)) != anchor
+stopifnot(identical(jan$excluded[ring], c(TRUE, TRUE, FALSE)), all(jan$excluded[withheld]),
+          !feb$tested[anchor], feb$excluded[ring[2]],
+          nearest_km(cal$x[ring[2]], cal$y[ring[2]], cal$x[group], cal$y[group]) >= 250)
+matched = function(rows) match(paste(rows$month, rows$calibration_row), paste(nearby$month, nearby$calibration_row))
+geometry = setdiff(names(nearby), 'holdout')
+cells = buffered$validation
+training_rows = vapply(zero$feasibility$month, function(m) sum(complete_rows(cal, m) & !withheld), 0L)
+stopifnot(nrow(zero$validation) == nrow(nearby),
+          isTRUE(all.equal(zero$validation[geometry], nearby[matched(zero$validation), geometry], check.attributes = FALSE)),
+          identical(zero$feasibility$training_rows, unname(training_rows)),
+          all(buffered$feasibility$training_rows <= training_rows),
+          all(cells$km >= 250), all(cells$distance + 1e-12 >= nearby$distance[matched(cells)]))
+
+# Pool one .01 and three .09 errors across two splits in the shallower target band.
+low_band = cells[cells$feasible & cells$selected & cells$month == 'jan' & cells$ET == .56, ]
+stopifnot(setequal(as.integer(table(low_band$holdout)), c(1, 3)),
+          !any(cv_scoring_rows(cells, target)), any(buffered$feasibility$scored_cells == 0))
+fit_and_predict = function(id, month, train, valid) {
+  stopifnot(any(valid$ET > .53))
+  mse = ifelse(valid$ET == .56, ifelse(valid$x < -120, .01, .09), .07)
+  data.frame(model = id, predicted = valid[[month]] + sqrt(mse), converged = TRUE, status = 'stand-in')
+}
+invisible(capture.output({
+  for (s in names(buffered$groups)) stage_buffered_fit(buffer_dir, s, months)
+  stage_buffered_score(buffer_dir)
+}))
+choice = utils::read.csv(cv_file(buffer_dir, 'scores.csv'))
+stopifnot(isTRUE(all.equal(choice$score[choice$chosen], .07)))
 unlink(dirname(run_dir), recursive = TRUE)
 cat('test_cross_validation_stages: all tests passed\n')
