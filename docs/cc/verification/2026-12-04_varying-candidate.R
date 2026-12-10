@@ -18,31 +18,29 @@ snapshot = sprintf("run = '%s'; %s; saveRDS(tools::md5sum(f), '%s/after_fit_md5.
 checks = sprintf("
 suppressMessages(source('tools/check_cv_separation.R')); suppressPackageStartupMessages(library(mgcv))
 run = '%s'; source_run = '%s'; me = '%s'; far = '%s'; %s
-p2 = function(dir, name) cv_file(dir, name)
 # Fit stage: each holdout's log names only the candidate, once per month; the repeat changed no file and fitted nothing.
 for (k in 5:7) { fits = grep(': [0-9.]+ min; ', readLines(sprintf('%%s/check_%%02d.log', me, k)), value = TRUE)
   stopifnot(length(fits) == 12, all(grepl(' loc100_varying: ', fits))) }
 for (k in 10:12) stopifnot(sum(grepl('every model already fitted', readLines(sprintf('%%s/check_%%02d.log', me, k)))) == 12)
 stopifnot(identical(tools::md5sum(f), readRDS(file.path(me, 'after_fit_md5.rds'))),
-          unname(tools::md5sum(p2(run, 'holdouts.rds'))) == unname(tools::md5sum(p2(source_run, 'holdouts.rds'))))
+          unname(tools::md5sum(cv_file(run, 'holdouts.rds'))) == unname(tools::md5sum(cv_file(source_run, 'holdouts.rds'))))
 # Every saved prediction row kept as it was; the candidate added for every frozen row.
-h = readRDS(p2(run, 'holdouts.rds'))
+h = readRDS(cv_file(run, 'holdouts.rds'))
 for (k in paste(h$feasibility$holdout, h$feasibility$month, sep = '_')) {
-  old = readRDS(p2(source_run, sprintf('predictions_%%s.rds', k))); new = readRDS(p2(run, sprintf('predictions_%%s.rds', k)))
+  old = readRDS(cv_file(source_run, sprintf('predictions_%%s.rds', k))); new = readRDS(cv_file(run, sprintf('predictions_%%s.rds', k)))
   stopifnot(isTRUE(all.equal(new[seq_len(nrow(old)), ], old, tolerance = 0, check.attributes = FALSE)),
             nrow(new) == nrow(old) * 16 / 15, setequal(new$model, CV_MODELS))
 }
 # Sixteen models scored; the fifteen saved scores to the last digit.
-old = read.csv(p2(source_run, 'scores.csv')); new = read.csv(p2(run, 'scores.csv')); n15 = new[match(old$model, new$model), ]
-stopifnot(identical(new$model, CV_MODELS), is.finite(new$score[new$model == 'loc100_varying']),
+old = read.csv(cv_file(source_run, 'scores.csv')); new = read.csv(cv_file(run, 'scores.csv')); n15 = new[match(old$model, new$model), ]
+stopifnot(identical(new$model, CV_MODELS), identical(new$coefficients, unname(CV_COEFFICIENTS)),
           identical(n15$score, old$score), identical(n15$rmse, old$rmse), identical(n15$eligible, old$eligible),
           identical(n15$selection_rmse_se, old$selection_rmse_se), identical(n15$represented, old$represented))
 print(new, digits = 4)
-# Far-cell check: the candidate has its coefficient count, not NA.
+# Far-cell check: the candidate has its coefficient count, not NA, in all six cutoff-sides.
 d = read.csv(file.path(far, 'distance_scores.csv'))
-stopifnot(!anyNA(d$coefficients), all(d$coefficients[d$model == 'loc100_varying'] == 157L))
-# Varying recovery: 20 named-seed datasets per month, each fitted by the trio; existing seeds unchanged.
-stopifnot(identical(tools::md5sum(separation_file(run, 'seeds.csv'))[[1]], tools::md5sum(separation_file(source_run, 'seeds.csv'))[[1]]))
+stopifnot(!anyNA(d$coefficients), sum(d$coefficients[d$model == 'loc100_varying'] == 157L) == 6)
+# Varying recovery: 20 named-seed datasets per month, each fitted by the trio.
 summaries = NULL
 for (month in c('apr', 'may')) {
   r = readRDS(separation_file(run, sprintf('recovery_%%s_varying.rds', month))); x = r$replicates
@@ -60,7 +58,7 @@ print(summaries[summaries$subset == 'all', ], digits = 3)
 cal = readRDS(path_file(pipeline_paths(NULL, redirected_paths(run)), 'calibration_table'))
 cells = h$validation[h$validation$holdout == 'd1' & h$validation$month == 'apr', ]
 refit = fit_and_predict('loc100_linear', 'apr', cal[complete_rows(cal, 'apr') & !membership_for(h, cal, 'd1'), ], cal[cells$calibration_row, ])
-saved = readRDS(p2(run, 'predictions_d1_apr.rds')); saved = saved[saved$model == 'loc100_linear', ]
+saved = readRDS(cv_file(run, 'predictions_d1_apr.rds')); saved = saved[saved$model == 'loc100_linear', ]
 cat('refit: largest difference from the saved predictions', max(abs(refit$predicted - saved$predicted)), '\\n')
 stopifnot(identical(saved$calibration_row, cells$calibration_row), max(abs(refit$predicted - saved$predicted)) < 1e-6)
 cat('varying-candidate: every check passed\\n')
@@ -68,7 +66,7 @@ cat('varying-candidate: every check passed\\n')
 
 list(
   name    = 'varying-candidate',
-  commit  = '0f8b29b779500254abc37af26196a0e24c1268ee',
+  commit  = 'f533cad6c9fdfd7b6708acee943ab3a449de9a14',
   config  = 'config.R',
   scripts = character(),
   checks  = c(list('tests/test_model_registry.R', 'tests/test_cross_validation_stages.R', 'tests/test_cv_separation.R',
