@@ -52,3 +52,7 @@ places and must predict from what it learned about cover.
 - 10 December (Chris): the no-location model's ranges (lin_cover_noloc) set the buffer, because the chosen
   model's own ranges would be circular. Median 590 km or upper quartile 838 km: decided after the preparation
   step shows the training data each leaves (no model fits).
+- 10 December (Chris): Sol builds the buffered cross-validation, provided the work is well specified (Fable checked
+  the build specification against this design; its corrections were applied). Approved: the buffer distance is an
+  input of the prepare command, recorded in the prepared file, instead of a constant in the tool (about +2 lines),
+  so one verified version prepares at both 590 and 838 km.
