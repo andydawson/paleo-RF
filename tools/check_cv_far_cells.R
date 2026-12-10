@@ -59,7 +59,7 @@ score_side = function(cutoff, side) {
                            scored = f$feasible & blocks >= CV_MIN_BLOCKS)
   e = errors[side_rows(errors, cutoff, side) & hm(errors) %in% hm(f)[feasibility$scored], ]
   scored = cv_score(e, target, CV_MODELS, seed = SEEDS$resample)
-  choice = cv_choose(scored, holdouts$coefficients[CV_MODELS], eligible)
+  choice = cv_choose(scored, CV_COEFFICIENTS, eligible)
   scores = data.frame(cutoff_km = cutoff, side = side,
                       choice[, c('model', 'score', 'rmse', 'difference', 'se_difference', 'coefficients', 'eligible', 'comparable', 'chosen')],
                       represented = scored$represented, direction_months = sum(feasibility$scored), rows = nrow(e),

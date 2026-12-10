@@ -483,3 +483,7 @@ part of the forcing, under either split rule: it changes only the ice part and t
    over 100 simulated albedo draws; those draws carry only the albedo model's residual noise, and their spread is not
    carried to the forcing. You asked (12 November) to carry both the land-cover draws and the albedo model's own
    uncertainty. Should the forcing be reported as a mean with a spread, and from which sources of uncertainty?
+5. *From the varying-coefficient design, 4 December (`2026-12-04_varying_coefficient_candidate_*`).* A sixteenth candidate
+   lets the evergreen and summergreen effects change with latitude; it was added after protocol 2's results were seen. If it
+   is chosen, the hindcast applies its slope at past cells north or south of the cells it was fitted to in that month (more so
+   in winter), and no score checks that. Should such cell-months be shown as they are, masked, or flagged?
