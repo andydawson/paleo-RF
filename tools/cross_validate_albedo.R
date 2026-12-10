@@ -396,10 +396,9 @@ stage_score = function(run_dir, paths, fill_missing = FALSE) {
   check_holdout_settings(run_dir, holdouts, fill_missing)
   needed = holdouts$feasibility[holdouts$feasibility$feasible, c('holdout', 'month')]
   target = holdouts$target
-  coefficients = CV_COEFFICIENTS   # holdouts saved before a candidate was appended lack its count
   if (!nrow(needed)) {
     scored = cv_score(data.frame(), target, CV_MODELS, SEEDS$resample)
-    choice = cv_choose(scored, coefficients, rep(FALSE, length(CV_MODELS)))
+    choice = cv_choose(scored, CV_COEFFICIENTS, rep(FALSE, length(CV_MODELS)))
     choice$represented = 0
     choice$missing = 1
     utils::write.csv(choice, cv_file(run_dir, 'scores.csv'), row.names = FALSE)
@@ -428,7 +427,7 @@ stage_score = function(run_dir, paths, fill_missing = FALSE) {
   selected = cv_scoring_rows(errors, target)
   scored = cv_score(errors[selected, ], target, CV_MODELS, seed = SEEDS$resample)
   converged = vapply(CV_MODELS, function(m) all(valid_prediction[predictions$model == m]), TRUE)
-  choice = cv_choose(scored, coefficients, eligible = converged)
+  choice = cv_choose(scored, CV_COEFFICIENTS, eligible = converged)   # holdouts saved before a candidate was appended lack its count
   choice$represented = scored$represented
   choice$missing = 1 - scored$represented
   choice$selection_rmse_se = apply(sqrt(scored$resampled), 2, stats::sd)
