@@ -66,7 +66,7 @@ cat('varying-candidate: every check passed\\n')
 
 list(
   name    = 'varying-candidate-2',
-  commit  = 'f533cad6c9fdfd7b6708acee943ab3a449de9a14',
+  commit  = '4d033ace1c1cf0cdc629ffbaac08f9b0c964297d',
   config  = 'config.R',
   scripts = character(),
   checks  = c(list('tests/test_model_registry.R', 'tests/test_cross_validation_stages.R', 'tests/test_cv_separation.R',
