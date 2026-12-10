@@ -7,8 +7,13 @@ table_checks = sprintf("
 baseline = '%s'
 out = '%s'
 read_table = function(dir, name) read.csv(file.path(dir, paste0(name, '.csv')))
-for (name in c('distance_scores', 'distance_feasibility', 'far_by_direction', 'far_by_block', 'far_at_place'))
-  if (!identical(read_table(out, name), read_table(baseline, name))) stop(name, ' differs from the 4 December baseline')
+# The run predates loc100_varying, whose rows are empty here; every original row must be unchanged.
+for (name in c('distance_scores', 'distance_feasibility', 'far_by_direction', 'far_by_block', 'far_at_place')) {
+  new = read_table(out, name)
+  if (!is.null(new$model)) new = new[new$model != 'loc100_varying', ]
+  rownames(new) = NULL
+  if (!identical(new, read_table(baseline, name))) stop(name, ' differs from the 4 December baseline')
+}
 original = read_table(baseline, 'semivariogram')
 raw = subset(read_table(out, 'semivariogram'), errors == 'raw', select = names(original))
 rownames(raw) = NULL
