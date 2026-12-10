@@ -1,0 +1,31 @@
+# Check ranges on protocol 2's saved predictions against the verified 4 December scores.
+run = '/home/expert/Documents/contracting/Andria/paleo-RF-verify/1d31cfc/.rundirs/cv2-holdouts'
+baseline = '/home/expert/Documents/contracting/Andria/paleo-RF-verify/a3df6c3/.rundirs/cv-autocorr-check-4/out'
+out = '.rundirs/cv-ranges/out'
+
+table_checks = sprintf("
+baseline = '%s'
+out = '%s'
+read_table = function(dir, name) read.csv(file.path(dir, paste0(name, '.csv')))
+for (name in c('distance_scores', 'distance_feasibility', 'far_by_direction', 'far_by_block', 'far_at_place'))
+  if (!identical(read_table(out, name), read_table(baseline, name))) stop(name, ' differs from the 4 December baseline')
+
+# Each original model, month and holdout must still be represented exactly once.
+series = function(rows) with(rows, paste(model, month, holdout))
+expected = unique(series(read_table(baseline, 'semivariogram')))
+ranges = read_table(out, 'semivariogram_ranges')
+stopifnot(nrow(ranges) == 72L, !anyDuplicated(series(ranges)), setequal(series(ranges), expected))
+cat('cv-ranges: unchanged scores and one range row per series\\n')
+", baseline, out)
+
+list(
+  name    = 'cv-ranges',
+  commit  = 'e5569eb00ac29d54f86e2603a1c6939c2ffcb29c',
+  config  = 'config.R',
+  scripts = character(),
+  checks  = list('tests/test_cross_validation.R',
+                 'tests/test_cross_validation_stages.R',
+                 c('tools/check_cv_far_cells.R', run, out),
+                 c('-e', table_checks)),
+  rscript = 'tools/rscript.sh',
+  env     = c(THREADS = '1', OPENBLAS_NUM_THREADS = '1'))
