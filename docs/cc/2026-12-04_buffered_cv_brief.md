@@ -49,3 +49,6 @@ places and must predict from what it learned about cover.
   summary, listed beside it. Which statistic sets the buffer is still open: Chris noted that using the chosen
   model's ranges would be circular, since this cross-validation is what chooses the model.
 - Code fixes agreed by both reviewers of the range code wait until the distance is decided.
+- 10 December (Chris): the no-location model's ranges (lin_cover_noloc) set the buffer, because the chosen
+  model's own ranges would be circular. Median 590 km or upper quartile 838 km: decided after the preparation
+  step shows the training data each leaves (no model fits).
