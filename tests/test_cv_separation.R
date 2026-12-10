@@ -96,14 +96,17 @@ stopifnot(equal(generator_mean(endpoints, generator, 'darkens'), plogis(qlogis(.
   equal(generator_contrast(fixed, generator, 'null'), 0),
   generator_contrast(fixed, generator, 'darkens') < 0,
   generator_contrast(historical, generator, 'darkens') > 0)
-# The varying truth's planted slope b = 0.5 z(y), by hand. With A = 1 and sd(ET) = 0.1, ten points
-# more evergreen change the logit by 0.5 z(y): -0.5 at the first cell (z(y) = -1), 0 at the second
-# (z(y) = 0). First cell: z(OL) = z(elev) = -1 and z(ET) = 0.5 then 1.5, so its logit is qlogis(.3) - 2
-# then - 2.5; the second cell's stays qlogis(.3). Area weights 1/4, 3/4.
-two = fixed_exchange(cells[1:2, ], c(1, 3))
-change = qlogis(generator_mean(two$second, generator, 'varying')) - qlogis(generator_mean(two$first, generator, 'varying'))
-stopifnot(equal(change, c(-.5, 0)),
-  equal(generator_contrast(two, generator, 'varying'), .25 * (plogis(qlogis(.3) - 2.5) - plogis(qlogis(.3) - 2))))
+# The varying truth's planted slope b = 0.5 z(y), by hand, on the three-cell exchange `fixed` above
+# (latitudes 42, 43, 44: z(y) = -1, 0, +1). With A = 1 and sd(ET) = 0.1, ten points more evergreen
+# change the logit by 0.5 z(y): -0.5, 0 and +0.5, so the slope changes sign across the cells. The
+# first cell's logit goes from qlogis(.3) - 2 to - 2.5 (z(OL) = z(elev) = -1, z(ET) = 0.5 then 1.5),
+# the second's stays qlogis(.3), the third's goes from qlogis(.3) + 1 to + 1.5 (z(OL) = z(elev) = 1,
+# z(ET) = -1.5 then -0.5). Area weights 1/6, 3/6, 2/6: an albedo contrast of about +0.0364.
+change = qlogis(generator_mean(fixed$second, generator, 'varying')) - qlogis(generator_mean(fixed$first, generator, 'varying'))
+stopifnot(equal(change, c(-.5, 0, .5)),
+  equal(generator_contrast(fixed, generator, 'varying'),
+    (plogis(qlogis(.3) - 2.5) - plogis(qlogis(.3) - 2)) / 6 + 2 * (plogis(qlogis(.3) + 1.5) - plogis(qlogis(.3) + 1)) / 6),
+  round(generator_contrast(fixed, generator, 'varying'), 4) == .0364)
 short = (45 - 43) + sin(2*pi*45/4)*cos(2*pi*(-75)/8)
 stopifnot(equal(generator_mean(endpoints, generator, 'shorter'),
   plogis(qlogis(.3) + .5 + (short-generator$centre[['short']])/generator$scale[['short']])) )

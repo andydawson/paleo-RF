@@ -55,6 +55,7 @@ out = function(name) utils::read.csv(cv_file(run_dir, name))
 score_before = readLines(cv_file(run_dir, 'scores.csv'))
 scores = out('scores.csv')
 stopifnot(!scores$eligible[scores$model == 'loc12_tp50'], any(scores$chosen), all(scores$represented < 1),
+          scores$coefficients[scores$model == 'loc100_varying'] == 157,
           file.exists(cv_file(run_dir, 'fit_summary_d1_jan.csv')),
           !any(grepl('AIC', names(out('fit_summary_d1_jan.csv')))))
 # Independently hand-scored from this fixture, including the unrepresented third group.
