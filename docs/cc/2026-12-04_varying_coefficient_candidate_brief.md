@@ -36,3 +36,7 @@ continental cover effect per month, the likely cause of the hemlock decline's wr
   including the fit stage keeping the 540 saved fits (on a copy of the protocol 2 run) and fitting only the 36 missing.
 - Planted slope: Fable's sign-changing 0.5 z(latitude).
 - If the candidate wins the cross-validation, a location-free comparator for ordinary recovery is decided then; nothing built now.
+
+## Decisions after the code reviews, 10 December 2026 (Chris)
+- Fable's lean test fixes (zero-line count checks; net -4), not the extra selection fixture and fake-fitter test.
+- The overrun is accepted: code and tests about +85/-32, spec about +85.
