@@ -120,7 +120,7 @@ semivariogram = do.call(rbind, lapply(VARIOGRAM_MODELS, function(m) {
 }))
 series = split(semivariogram, semivariogram[, c('errors', 'model', 'holdout', 'month')], drop = TRUE)
 fits = do.call(rbind, lapply(series, function(s)
-  data.frame(s[1, c('errors', 'model', 'month', 'holdout', 'cells')], pairs = sum(s$pairs), max_km = s$max_km[1],
+  data.frame(s[1, c('errors', 'model', 'month', 'holdout', 'cells')], pairs_all = sum(s$pairs), max_km = s$max_km[1],
              cv_fit_range(s))))
 semivariogram_ranges = subset(fits, errors == 'detrended', select = -errors)
 
@@ -174,3 +174,8 @@ cat('\nShare of the past (outside-range) target at a fitted cell\'s own place, b
 by_month = aggregate(cbind(target_weight, at_fitted_place) ~ month, far_at_place, sum)
 print(transform(by_month, share = at_fitted_place / target_weight), row.names = FALSE, digits = 3)
 cat(sprintf('Overall: %.4f\n', sum(far_at_place$at_fitted_place) / sum(far_at_place$target_weight)))
+cat('\nEvery fitted range is kept, including curves that rise and then fall at long distances, since no published method blanks curves by eye.\n',
+    'Detrended range quartiles (km) exclude the rows without a range listed below.\n', sep = '')
+by_model = with(semivariogram_ranges, split(range_km, model))
+print(t(sapply(by_model, function(km) stats::quantile(km[is.finite(km)], c(.25, .5, .75), type = 7))))
+print(subset(semivariogram_ranges, !is.finite(range_km), select = c(model, month, holdout, reason)), row.names = FALSE)

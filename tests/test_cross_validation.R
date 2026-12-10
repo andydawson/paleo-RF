@@ -289,6 +289,10 @@ bins <- data.frame(km_to = lags + 50, km_mean = lags, pairs = c(5, 8, 12, 15, 20
 fit <- cv_fit_range(bins)
 stopifnot(fit$range_km == 200, isTRUE(all.equal(fit$nugget, .01)), isTRUE(all.equal(fit$partial_sill, .04)),
           cv_fit_range(transform(bins, semivariance = semivariance * .01^2))$range_km == 200)
+lowered <- cv_fit_range(transform(bins, semivariance = semivariance - .012))
+stopifnot(lowered$nugget == 0, lowered$range_km == 220, isTRUE(all.equal(lowered$partial_sill, .0385065213, tolerance = 1e-8)))
+declining <- cv_fit_range(transform(bins, semivariance = .05 - .00005 * km_mean))
+stopifnot(is.na(declining$range_km), declining$reason == "Unidentifiable range")
 stopifnot(is.na(cv_fit_range(bins[1:3, ])$range_km))
 linear_fit <- cv_fit_range(transform(bins, semivariance = .01 + .0001 * km_mean))
 stopifnot(is.na(linear_fit$range_km), nzchar(linear_fit$reason))

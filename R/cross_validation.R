@@ -220,8 +220,7 @@ cv_spherical = function(km, range_km) {
 cv_fit_range = function(bins) {
   grid = seq(10, 2000, 10)
   b = subset(bins, km_to <= max(grid) & pairs > 0 & km_mean > 0)
-  fit = data.frame(nugget = NA_real_, partial_sill = NA_real_, range_km = NA_real_, reason = 'Too few distinct fit lags')
-  if (length(unique(b$km_mean)) < 3) return(fit)
+  fit = data.frame(nugget = NA_real_, partial_sill = NA_real_, range_km = NA_real_, reason = '')
   w = b$pairs / b$km_mean^2
   g = b$semivariance
   candidates = vapply(grid, function(range_km) {
@@ -237,7 +236,6 @@ cv_fit_range = function(bins) {
   fit$nugget = candidates[1, best]
   fit$partial_sill = candidates[2, best]
   tied = sum(loss - loss[best] <= .Machine$double.eps * sum(w * g^2)) > 1
-  fit$reason = ''
   if (fit$partial_sill == 0 || tied) {
     fit$reason = 'Unidentifiable range'
   } else if (sum(b$km_mean >= grid[best]) < 2) {
