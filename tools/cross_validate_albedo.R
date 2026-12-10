@@ -7,10 +7,11 @@
 #       the directions, the withheld cells, the feasibility of each month and holdout, and how the
 #       withheld cells' distances compare with the hindcast's (minutes; no model fitted).
 #   Rscript tools/cross_validate_albedo.R fit <run-dir> <holdout> <month> [<month> ...]
-#       fits the fifteen candidates (CV_MODELS, R/model_registry.R) without that holdout's cells and
-#       predicts them (hours). Holdout "inrange" (skill inside the range, reported only) fits the
-#       model 8 and the chosen model, after the score stage; run the score
-#       stage again afterwards for its reports.
+#       fits the candidates (CV_MODELS, R/model_registry.R) without that holdout's cells and
+#       predicts them (hours). Fits already saved for the same holdouts are kept and only the
+#       missing candidates are fitted, so a candidate appended to CV_MODELS joins a finished run.
+#       Holdout "inrange" (skill inside the range, reported only) fits the model 8 and the chosen
+#       model, after the score stage; run the score stage again afterwards for its reports.
 #   Rscript tools/cross_validate_albedo.R score <run-dir>
 #       the scores, their uncertainty and the choice, with the checks reported beside them.
 #
@@ -75,7 +76,9 @@ check_inputs = function(holdouts, paths) {
   now = input_md5(paths)
   if (!identical(holdouts$protocol_version, 2L)) stop('holdouts are not from protocol 2; make separate version-2 holdouts')
   if (!identical(unname(now), unname(holdouts$md5))) stop('inputs changed since the holdouts were made')
-  if (!identical(holdouts$models, CV_MODELS) || !identical(holdouts$terms, vapply(CV_MODELS, calibration_terms, '')))
+  # Holdouts saved before a candidate was appended (protocol 2's, with fifteen) list the first models.
+  saved = holdouts$models
+  if (!identical(saved, CV_MODELS[seq_along(saved)]) || !identical(holdouts$terms, vapply(saved, calibration_terms, '')))
     stop('CV model definitions changed since the holdouts were made')
 }
 
@@ -314,14 +317,25 @@ stage_fit = function(run_dir, paths, holdout, months, fill_missing = FALSE) {
     cells = if (holdout == 'inrange') holdouts$inrange_cells else holdouts$validation
     cells = cells[cells$holdout == holdout & cells$month == m, ]
     valid = cal[cells$calibration_row, ]
+    file = cv_file(run_dir, sprintf('predictions_%s_%s.rds', holdout, m))
+    summary_file = cv_file(run_dir, sprintf('fit_summary_%s_%s.csv', holdout, m))
+    # Keep the fits saved for these same holdouts (failed ones included) and fit only the missing
+    # models: appending a candidate then refits nothing else, and a repeat fits nothing.
     predictions = summaries = NULL
-    for (id in models) {
+    saved = if (file.exists(file)) readRDS(file)
+    if (identical(attr(saved, 'holdouts_md5'), fitted_against)) {
+      predictions = saved
+      if (file.exists(summary_file)) summaries = utils::read.csv(summary_file)
+    }
+    to_fit = setdiff(models, predictions$model)
+    if (!length(to_fit)) { cat(holdout, m, ': every model already fitted\n'); next }
+    for (id in to_fit) {
       prediction = fit_and_predict(id, m, train, valid)
       summary = attr(prediction, 'fit_summary')
       if (!is.null(summary)) summaries = rbind(summaries, data.frame(holdout = holdout, month = m, model = id, summary))
       predictions = rbind(predictions, cbind(cells, prediction))
-      saveRDS(structure(predictions, holdouts_md5 = fitted_against), cv_file(run_dir, sprintf('predictions_%s_%s.rds', holdout, m)))
-      if (!is.null(summaries)) utils::write.csv(summaries, cv_file(run_dir, sprintf('fit_summary_%s_%s.csv', holdout, m)), row.names = FALSE)
+      saveRDS(structure(predictions, holdouts_md5 = fitted_against), file)
+      if (!is.null(summaries)) utils::write.csv(summaries, summary_file, row.names = FALSE)
     }
     write_record(run_dir, paths, sprintf('fit_%s_%s', holdout, m))
   }
@@ -382,10 +396,9 @@ stage_score = function(run_dir, paths, fill_missing = FALSE) {
   check_holdout_settings(run_dir, holdouts, fill_missing)
   needed = holdouts$feasibility[holdouts$feasibility$feasible, c('holdout', 'month')]
   target = holdouts$target
-  coefficients = holdouts$coefficients[CV_MODELS]
   if (!nrow(needed)) {
     scored = cv_score(data.frame(), target, CV_MODELS, SEEDS$resample)
-    choice = cv_choose(scored, coefficients, rep(FALSE, length(CV_MODELS)))
+    choice = cv_choose(scored, CV_COEFFICIENTS, rep(FALSE, length(CV_MODELS)))
     choice$represented = 0
     choice$missing = 1
     utils::write.csv(choice, cv_file(run_dir, 'scores.csv'), row.names = FALSE)
@@ -414,7 +427,7 @@ stage_score = function(run_dir, paths, fill_missing = FALSE) {
   selected = cv_scoring_rows(errors, target)
   scored = cv_score(errors[selected, ], target, CV_MODELS, seed = SEEDS$resample)
   converged = vapply(CV_MODELS, function(m) all(valid_prediction[predictions$model == m]), TRUE)
-  choice = cv_choose(scored, coefficients, eligible = converged)
+  choice = cv_choose(scored, CV_COEFFICIENTS, eligible = converged)   # holdouts saved before a candidate was appended lack its count
   choice$represented = scored$represented
   choice$missing = 1 - scored$represented
   choice$selection_rmse_se = apply(sqrt(scored$resampled), 2, stats::sd)

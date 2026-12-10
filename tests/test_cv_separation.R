@@ -96,6 +96,17 @@ stopifnot(equal(generator_mean(endpoints, generator, 'darkens'), plogis(qlogis(.
   equal(generator_contrast(fixed, generator, 'null'), 0),
   generator_contrast(fixed, generator, 'darkens') < 0,
   generator_contrast(historical, generator, 'darkens') > 0)
+# The varying truth's planted slope b = 0.5 z(y), by hand, on the three-cell exchange `fixed` above
+# (latitudes 42, 43, 44: z(y) = -1, 0, +1). With A = 1 and sd(ET) = 0.1, ten points more evergreen
+# change the logit by 0.5 z(y): -0.5, 0 and +0.5, so the slope changes sign across the cells. The
+# first cell's logit goes from qlogis(.3) - 2 to - 2.5 (z(OL) = z(elev) = -1, z(ET) = 0.5 then 1.5),
+# the second's stays qlogis(.3), the third's goes from qlogis(.3) + 1 to + 1.5 (z(OL) = z(elev) = 1,
+# z(ET) = -1.5 then -0.5). Area weights 1/6, 3/6, 2/6: an albedo contrast of about +0.0364.
+change = qlogis(generator_mean(fixed$second, generator, 'varying')) - qlogis(generator_mean(fixed$first, generator, 'varying'))
+stopifnot(equal(change, c(-.5, 0, .5)),
+  equal(generator_contrast(fixed, generator, 'varying'),
+    (plogis(qlogis(.3) - 2.5) - plogis(qlogis(.3) - 2)) / 6 + 2 * (plogis(qlogis(.3) + 1.5) - plogis(qlogis(.3) + 1)) / 6),
+  round(generator_contrast(fixed, generator, 'varying'), 4) == .0364)
 short = (45 - 43) + sin(2*pi*45/4)*cos(2*pi*(-75)/8)
 stopifnot(equal(generator_mean(endpoints, generator, 'shorter'),
   plogis(qlogis(.3) + .5 + (short-generator$centre[['short']])/generator$scale[['short']])) )
@@ -188,7 +199,7 @@ linear_fit = diagnostic_fixture('loc12_linear')
 reason = 'not computable: cover fractions sum to one, so the thin-plate cover basis is rank-deficient'
 concurvity_columns = c(paste0('location_from_cover_', c('worst', 'observed', 'estimate')),
   paste0('cover_from_location_', c('worst', 'observed', 'estimate')))
-for (model in CV_MODELS[CV_COVER_FORM != 'linear']) {
+for (model in names(CV_COVER_FORM)[CV_COVER_FORM != 'linear']) {
   diagnostic = location_concurvity(thin_fit, model)
   stopifnot(all(is.na(diagnostic[, concurvity_columns])), diagnostic$concurvity_reason == reason,
     diagnostic$fit_rank == thin_fit$rank, diagnostic$coefficient_count == length(coef(thin_fit)),
@@ -196,7 +207,7 @@ for (model in CV_MODELS[CV_COVER_FORM != 'linear']) {
     if (CV_LOCATION_K[[model]] == 0) is.na(diagnostic$location_edf) else diagnostic$location_edf == 5.5)
 }
 linear_pair = location_cover_concurvity(mgcv::concurvity(linear_fit, full = FALSE), 'para')
-for (model in CV_MODELS[CV_COVER_FORM == 'linear']) {
+for (model in names(CV_COVER_FORM)[CV_COVER_FORM == 'linear']) {
   diagnostic = location_concurvity(linear_fit, model)
   stopifnot(diagnostic$fit_rank == linear_fit$rank,
     diagnostic$coefficient_count == length(coef(linear_fit)),

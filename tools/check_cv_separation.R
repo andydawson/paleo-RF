@@ -3,6 +3,7 @@
 #   prepare <cv2-run-dir> <run1-full-pipeline-dir>  (before any version-2 fit)
 #   capacity <cv2-run-dir> <apr|may>               (14 new fits, one reused)
 #   recovery <cv2-run-dir> <apr|may> <darkens|null|shorter>  (after selection)
+#   recovery <cv2-run-dir> <apr|may> varying       (loc100_varying, loc100_linear, model 8; any time)
 #   summarize <cv2-run-dir>                       (no fits)
 # Add --fill-missing for runs saved before a setting existed (load_config() in R/config.R).
 source('tools/cross_validate_albedo.R')
@@ -104,7 +105,7 @@ separation_capacity = function(run_dir, month) {
   frozen = separation_read(run_dir)
   data = frozen$cal
   result = terms = attempts = NULL
-  for (model in CV_MODELS) {
+  for (model in names(CV_LOCATION_K)) {   # the fifteen-model table, not loc100_varying
     if (model == 'mod8') {
       fit = readRDS(frozen$months[[month]]$model8_file)
       check_reused_model8(fit, data, month)
@@ -153,13 +154,18 @@ separation_winner = function(run_dir) {
 
 separation_recovery = function(run_dir, month, truth) {
   frozen = separation_read(run_dir)
-  winner = separation_winner(run_dir)
-  models = recovery_models(winner)
+  # The varying truth tests the varying-coefficient candidate against fixed comparators, whatever
+  # won, on datasets drawn here from the frozen generator with their own named seeds (design of
+  # 4 December 2026); the other truths test the winner on the datasets frozen by prepare.
+  varying = truth == 'varying'
+  winner = if (varying) NA_character_ else separation_winner(run_dir)
+  models = if (varying) c('loc100_varying', 'loc100_linear', 'mod8') else recovery_models(winner)
   settings = frozen$months[[month]]
   result = terms = attempts = NULL
   for (replicate in seq_len(CV_RECOVERY_REPLICATES)) {
     data = frozen$cal
-    draw = settings$responses[[truth]][[replicate]]
+    draw = if (varying) recovery_response(data, month, settings$generator, truth, replicate, frozen$base_seed) else
+      settings$responses[[truth]][[replicate]]
     data[[month]] = draw$response
     for (model in models) {
       fitted = fit_calibration_retry(model, month, data)
@@ -258,11 +264,11 @@ separation_summarize = function(run_dir) {
 if (sys.nframe() == 0L) {
   command = tool_command_line()
   args = command$args
-  usage = 'usage: check_cv_separation.R prepare <run> <source-run> | capacity <run> <month> | recovery <run> <month> <truth> | summarize <run> [--fill-missing]'
+  usage = 'usage: check_cv_separation.R prepare <run> <source-run> | capacity <run> <month> | recovery <run> <month> <truth|varying> | summarize <run> [--fill-missing]'
   if (length(args) < 2 || !args[1] %in% c('prepare', 'capacity', 'recovery', 'summarize')) stop(usage)
   if (args[1] %in% c('capacity', 'recovery') && (length(args) < 3 || !args[3] %in% c('apr', 'may'))) stop(usage)
   if (args[1] == 'prepare' && length(args) != 3) stop(usage)
-  if (args[1] == 'recovery' && (length(args) != 4 || !args[4] %in% CV_RECOVERY_TRUTHS)) stop(usage)
+  if (args[1] == 'recovery' && (length(args) != 4 || !args[4] %in% c(CV_RECOVERY_TRUTHS, 'varying'))) stop(usage)
   suppressPackageStartupMessages(library(mgcv))
   switch(args[1], prepare = separation_prepare(args[2], args[3], command$fill_missing),
     capacity = separation_capacity(args[2], args[3]),
