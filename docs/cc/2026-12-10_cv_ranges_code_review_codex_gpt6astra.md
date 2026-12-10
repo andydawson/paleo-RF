@@ -1,0 +1,15 @@
+What this is: Astra's independent code review of the CV range analysis (a762e8c..896f826), 10 December 2026. Who wrote it: Astra (OpenAI Codex, gpt-6-astra), read-only.
+
+**Changes are needed before these ranges support choosing a buffer.**
+
+1. **Unsupported ranges remain unqualified.** [R/cross_validation.R:243](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/R/cross_validation.R:243) requires two lags beyond the fitted range; that establishes coverage, not an empirical plateau. The trial exports **160 km** and **210 km** for no-location d3 July/August, and **1,330 km** for location d2 February, with blank reasons. July’s semivariance falls to **0.000432** at 1,945 km against the fitted plateau **0.001388**. These numbers could enter Chris’s summary despite failing the agreed visual-support requirement. Sol’s caution is justified: the **empirical curves**, not the monotonic spherical fits, peak and decline. Complete the visual assessment and report rejected ranges as `NA` with reasons before aggregation. **Estimated cost: +4–8 reporting lines**, recording explicit judgements without inventing an automatic cutoff.
+
+2. **Tests do not establish weighted boundary refitting.** [tests/test_cross_validation.R:286](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/tests/test_cross_validation.R:286) uses an exact spherical curve with positive coefficients: equal weights would also recover it, and clipping negative coefficients could still pass. Yet **31/72** trial fits have zero nugget. Add an imperfect hand-calculated fixture whose optimum requires boundary refitting and distinguishes \(N/h^2\) from equal weights, plus a flat/declining unresolved case. **Estimated cost: +8–12 test lines.**
+
+Deletions preserve scoring calculations. The spherical hand values are **0.0246875, 0.0375, 0.05, 0.05**. Independent constrained calculations reproduce all **70 numeric ranges** and both boundary-limited cases; coefficient discrepancies are below \(5×10^{-17}\). Non-negative refits, \(N/\bar h^2\), the 10-km grid, exclusion of overflow from fitting, mean pair distances, and separate unweighted longitude/latitude detrending are correct. Existing `NA` paths cover insufficient distinct lags, zero sill/tied minima, and insufficient post-range coverage.
+
+All five earlier CSVs are **byte-identical**; all 1,512 raw semivariogram rows retain their original values. The spec checks scores and series coverage, but no formal PASS report exists. This read-only session cannot create its verification worktree/report.
+
+Verified passages in [Roberts](https://doi.org/10.1111/ecog.02881), [Telford–Birks](https://doi.org/10.1016/j.quascirev.2008.12.020), [Ploton](https://doi.org/10.1038/s41467-020-18321-y), and [Valavi](https://doi.org/10.1111/2041-210X.13107) support the qualified precedent; none establishes this exact recipe.
+
+Otherwise implementation follows the reconciliation. Dropped **one scope-only observation**—additional raw-curve fits—because removing them fixes no material defect. No files changed.

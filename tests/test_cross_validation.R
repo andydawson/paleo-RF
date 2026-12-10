@@ -271,10 +271,29 @@ cells <- data.frame(holdout = c("d1", "d1", "d1", "d2"), month = "jan", x = 0, y
 sv <- cv_semivariogram(cells, c(.1, -.1, .3, 5))
 d1 <- sv[sv$holdout == "d1", ]
 stopifnot(nrow(d1) == 21, d1$km_to[21] == Inf, identical(d1$pairs[2:4], c(1L, 1L, 1L)), sum(d1$pairs) == 3,
+          isTRUE(all.equal(d1$km_mean[2:4], c(1, 2, 3) * 6371 * pi / 180)), is.na(d1$km_mean[1]),
           isTRUE(all.equal(d1$semivariance[2:4], c(.02, .08, .02))), is.na(d1$semivariance[1]),
           isTRUE(all.equal(d1$variance[1], .04)), sum(sv$pairs[sv$holdout == "d2"]) == 0)
 # The pair-weighted mean over the bins is the sample variance, pairs beyond 2,000 km (the open bin) included.
 far_cell <- cv_semivariogram(data.frame(holdout = "d1", month = "jan", x = 0, y = c(0, 1, 3, 30)), c(.1, -.1, .3, -.2))
 stopifnot(far_cell$pairs[21] == 3, isTRUE(all.equal(sum(far_cell$pairs * far_cell$semivariance, na.rm = TRUE) / sum(far_cell$pairs),
-                                                    var(c(.1, -.1, .3, -.2)))))
+                                                    var(c(.1, -.1, .3, -.2)))),
+          isTRUE(all.equal(far_cell$max_km[21], 30 * 6371 * pi / 180)))
+plane <- expand.grid(x = -3:3, y = 0:5)
+stopifnot(max(abs(cv_detrend(plane, with(plane, .1 + .2 * x - .3 * y)))) < 1e-12)
+stopifnot(isTRUE(all.equal(.01 + .04 * cv_spherical(c(50, 100, 200, 300), 200),
+                          c(.0246875, .0375, .05, .05))))
+lags <- c(50, 150, 250, 350, 450, 550)
+bins <- data.frame(km_to = lags + 50, km_mean = lags, pairs = c(5, 8, 12, 15, 20, 25),
+                   semivariance = .01 + .04 * cv_spherical(lags, 200))
+fit <- cv_fit_range(bins)
+stopifnot(fit$range_km == 200, isTRUE(all.equal(fit$nugget, .01)), isTRUE(all.equal(fit$partial_sill, .04)),
+          cv_fit_range(transform(bins, semivariance = semivariance * .01^2))$range_km == 200)
+lowered <- cv_fit_range(transform(bins, semivariance = semivariance - .012))
+stopifnot(lowered$nugget == 0, lowered$range_km == 220, isTRUE(all.equal(lowered$partial_sill, .0385065213, tolerance = 1e-8)))
+declining <- cv_fit_range(transform(bins, semivariance = .05 - .00005 * km_mean))
+stopifnot(is.na(declining$range_km), declining$reason == "Unidentifiable range")
+stopifnot(is.na(cv_fit_range(bins[1:3, ])$range_km))
+linear_fit <- cv_fit_range(transform(bins, semivariance = .01 + .0001 * km_mean))
+stopifnot(is.na(linear_fit$range_km), nzchar(linear_fit$reason))
 cat("test_cross_validation: all tests passed\n")
