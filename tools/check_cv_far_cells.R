@@ -1,7 +1,7 @@
 # Is protocol 2's model choice an artefact of spatial autocorrelation? Chris's reviewer concern of
 # 3 December 2026: the choice is made on withheld cells under 250 km from the nearest training cell, the
 # ones most likely to share errors with their training neighbours, and the 250 km cut is a judgement,
-# never measured. This check fits no model; it reads protocol 2's saved withheld predictions and gives
+# never measured. This check reads protocol 2's saved withheld predictions and gives
 # (approved 3 December, kept lean; docs/cc/2026-12-03_cv_autocorrelation_check_*.md and
 # docs/cc/2026-11-26_cv_spatial_folds_decisions.md):
 #   1. the score and the choice again on the cells under and over 100, 250 and 500 km from training.
@@ -9,8 +9,8 @@
 #      where each model's margin comes from and how much of the past target lies at a fitted cell's own
 #      place. Each side keeps protocol 2's groups, weights, eligibility and ten-block rule;
 #   2. how far the withheld errors stay alike: their semivariogram by holdout and month, for the chosen
-#      model and its twin without a location term. Evidence for choosing the buffer distance of the
-#      buffered design, not a rule for setting it and no proof of independence: training neighbours are
+#      model and its twin without a location term, with spherical fits before and after detrending.
+#      The raw and detrended curves show whether the fitted plateau is plausible. Training neighbours are
 #      never removed, and the withheld cells lie wherever the cover tails happen to be.
 #
 #   Rscript tools/check_cv_far_cells.R <protocol-2 run dir> <output dir>
@@ -112,37 +112,55 @@ far_at_place$share = far_at_place$at_fitted_place / far_at_place$target_weight
 # training, both predictions usable.
 signed = wide_by_model(predictions, ids, ifelse(ok, predictions$predicted - predictions$observed, NA), CV_MODELS)
 common = signed[signed$group %in% target$group[target$weight > 0] & stats::complete.cases(signed[, VARIOGRAM_MODELS]), ]
-semivariogram = do.call(rbind, lapply(VARIOGRAM_MODELS, function(m) data.frame(model = m, cv_semivariogram(common, common[[m]]))))
+semivariogram = do.call(rbind, lapply(VARIOGRAM_MODELS, function(m) {
+  raw = common[[m]]
+  detrended = ave(seq_along(raw), hm(common), FUN = function(i) cv_detrend(common[i, ], raw[i]))
+  rbind(data.frame(model = m, errors = 'raw', cv_semivariogram(common, raw)),
+        data.frame(model = m, errors = 'detrended', cv_semivariogram(common, detrended)))
+}))
+series = split(semivariogram, semivariogram[, c('errors', 'model', 'holdout', 'month')], drop = TRUE)
+fits = do.call(rbind, lapply(series, function(s)
+  data.frame(s[1, c('errors', 'model', 'month', 'holdout', 'cells')], pairs = sum(s$pairs), max_km = s$max_km[1],
+             cv_fit_range(s))))
+semivariogram_ranges = subset(fits, errors == 'detrended', select = -errors)
 
-# One panel per holdout and month: each model's semivariance at its bins' centres (the open bin beyond
-# 2,000 km is in the table only), its variance dashed, and the 250 km cut dotted.
+# Match the raw and detrended panel scales to show how much the plane changes the errors.
 colours = setNames(c('#0072B2', '#D55E00'), VARIOGRAM_MODELS)
 draw_semivariograms = function() {
-  graphics::par(mfrow = c(6, 6), mar = c(2, 2.5, 1.5, 0.5), oma = c(3, 2, 3, 0), mgp = c(1.4, 0.4, 0), tcl = -0.2, cex = 0.6)
-  for (k in hm(f)) {
+  graphics::par(mfrow = c(12, 6), mar = c(2, 2.5, 1.5, 0.5), oma = c(3, 2, 3, 0), mgp = c(1.4, 0.4, 0), tcl = -0.2, cex = 0.6)
+  for (kind in c('raw', 'detrended')) for (k in hm(f)) {
     s = semivariogram[hm(semivariogram) == k & is.finite(semivariogram$km_to), ]
-    if (!nrow(s)) { graphics::plot.new(); graphics::title(k); next }
-    graphics::plot(NA, xlim = c(0, 2000), ylim = range(0, s$semivariance, s$variance, na.rm = TRUE), xlab = '', ylab = '', main = k)
+    fitted = fits[hm(fits) == k & !is.na(fits$range_km), ]
+    ylim = range(0, s$semivariance, s$variance, fitted$nugget + fitted$partial_sill, na.rm = TRUE)
+    graphics::plot(NA, xlim = c(0, 2000), ylim = ylim, xlab = '', ylab = '', main = paste(k, kind))
     for (m in VARIOGRAM_MODELS) {
-      r = s[s$model == m, ]
-      graphics::lines((r$km_from + r$km_to) / 2, r$semivariance, type = 'o', pch = 16, cex = 0.5, col = colours[[m]])
-      graphics::abline(h = r$variance[1], lty = 2, col = colours[[m]])
+      r = s[s$model == m & s$errors == kind, ]
+      colour = colours[[m]]
+      graphics::lines(r$km_mean, r$semivariance, type = 'o', pch = 16, cex = 0.5, col = colour)
+      graphics::abline(h = r$variance[1], lty = 2, col = colour)
+      a = fitted[fitted$model == m & fitted$errors == kind, ]
+      if (nrow(a)) {
+        km = seq(min(r$km_mean, na.rm = TRUE), max(r$km_mean, na.rm = TRUE), length.out = 200)
+        graphics::lines(km, a$nugget + a$partial_sill * cv_spherical(km, a$range_km), lwd = 2, col = colour)
+        graphics::rug(a$range_km, ticksize = 0.08, lwd = 2, col = colour)
+      }
     }
     graphics::abline(v = CV_NEARBY_KM, lty = 3, col = 'grey40')
   }
   graphics::mtext('distance between withheld cells (km)', side = 1, outer = TRUE, line = 1)
   graphics::mtext('semivariance of the error (albedo squared)', side = 2, outer = TRUE, line = 0.5)
-  graphics::mtext(paste0('Withheld errors, pairs within one holdout and month: ', VARIOGRAM_MODELS[1], ' (blue), ',
-                         VARIOGRAM_MODELS[2], ' (orange); dashed: variance of the errors; dotted: 250 km'), side = 3, outer = TRUE, line = 1)
+  graphics::mtext(paste0(VARIOGRAM_MODELS[1], ' (blue), ', VARIOGRAM_MODELS[2], ' (orange). ',
+                        'Thick lines: spherical fits. Coloured ticks: ranges. Dashed: sample variance. Dotted: 250 km.'), side = 3, outer = TRUE, line = 1)
 }
-grDevices::pdf(file.path(out_dir, 'semivariogram.pdf'), width = 14, height = 12)
+grDevices::pdf(file.path(out_dir, 'semivariogram.pdf'), width = 14, height = 24)
 draw_semivariograms()
 invisible(grDevices::dev.off())
-grDevices::png(file.path(out_dir, 'semivariogram.png'), width = 14, height = 12, units = 'in', res = 120)
+grDevices::png(file.path(out_dir, 'semivariogram.png'), width = 14, height = 24, units = 'in', res = 120)
 draw_semivariograms()
 invisible(grDevices::dev.off())
 
-for (name in c('distance_scores', 'distance_feasibility', 'far_by_direction', 'far_by_block', 'far_at_place', 'semivariogram'))
+for (name in c('distance_scores', 'distance_feasibility', 'far_by_direction', 'far_by_block', 'far_at_place',
+               'semivariogram', 'semivariogram_ranges'))
   utils::write.csv(get(name), file.path(out_dir, paste0(name, '.csv')), row.names = FALSE)
 
 cat('Score and choice on each side of each cutoff (no choice: no eligible model or unsupported uncertainty):\n')

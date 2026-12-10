@@ -188,23 +188,64 @@ nearest_km = function(ax, ay, bx, by) vapply(seq_along(ax), function(i) min(grea
 # 2026). Pairs are formed only within one holdout and month, as each holdout-month is a separate fit. The
 # last bin is open, so every pair counts and the pair-weighted mean over the bins equals the sample variance
 # of the errors (returned as `variance`, the level the semivariance reaches where errors are unrelated).
-# Descriptive only: no range is fitted and nothing is detrended.
 #   rows    one row per withheld cell, month and holdout: holdout, month, x, y;
 #   error   the signed error (predicted - observed) of each row.
-# Returns one row per holdout, month and bin: the bin's edges in km, its pair count and semivariance.
+# The fit uses mean pair distances because pairs need not be evenly spaced within a bin.
 cv_semivariogram = function(rows, error, breaks = c(seq(0, 2000, 100), Inf)) {
   series = split(seq_len(nrow(rows)), paste(rows$holdout, rows$month), drop = TRUE)
   out = do.call(rbind, lapply(series, function(i) {
     pair = which(upper.tri(diag(length(i))), arr.ind = TRUE)
     a = i[pair[, 1]]
     b = i[pair[, 2]]
-    bin = cut(great_circle_km(rows$x[a], rows$y[a], rows$x[b], rows$y[b]), breaks, right = FALSE)
+    km = great_circle_km(rows$x[a], rows$y[a], rows$x[b], rows$y[b])
+    bin = cut(km, breaks, right = FALSE)
     data.frame(holdout = rows$holdout[i[1]], month = rows$month[i[1]], km_from = utils::head(breaks, -1),
-               km_to = breaks[-1], pairs = as.vector(table(bin)),
+               km_to = breaks[-1], km_mean = as.vector(tapply(km, bin, mean)), pairs = as.vector(table(bin)),
+               cells = length(i), max_km = if (length(km)) max(km) else NA_real_,
                semivariance = as.vector(tapply((error[a] - error[b])^2 / 2, bin, mean)), variance = stats::var(error[i]))
   }))
   rownames(out) = NULL
   out
+}
+
+# Remove broad drift from one holdout-month before estimating its error correlation.
+cv_detrend = function(rows, error) stats::residuals(stats::lm(error ~ x + y, data = rows))
+
+cv_spherical = function(km, range_km) {
+  u = pmin(km / range_km, 1)
+  1.5 * u - 0.5 * u^3
+}
+
+# Weighted least squares at each range. At a fixed range the two coefficients are linear.
+cv_fit_range = function(bins) {
+  grid = seq(10, 2000, 10)
+  b = subset(bins, km_to <= max(grid) & pairs > 0 & km_mean > 0)
+  fit = data.frame(nugget = NA_real_, partial_sill = NA_real_, range_km = NA_real_, reason = 'Too few distinct fit lags')
+  if (length(unique(b$km_mean)) < 3) return(fit)
+  w = b$pairs / b$km_mean^2
+  g = b$semivariance
+  candidates = vapply(grid, function(range_km) {
+    shape = cv_spherical(b$km_mean, range_km)
+    coef = stats::lm.wfit(cbind(1, shape), g, w)$coefficients
+    # Refit the remaining coefficient on the boundary rather than clipping the fit.
+    if (is.na(coef[2]) || coef[2] < 0) coef = c(stats::weighted.mean(g, w), 0)
+    if (coef[1] < 0) coef = c(0, sum(w * shape * g) / sum(w * shape^2))
+    c(coef, sum(w * (g - coef[1] - coef[2] * shape)^2))
+  }, numeric(3))
+  loss = candidates[3, ]
+  best = which.min(loss)
+  fit$nugget = candidates[1, best]
+  fit$partial_sill = candidates[2, best]
+  tied = sum(loss - loss[best] <= .Machine$double.eps * sum(w * g^2)) > 1
+  fit$reason = ''
+  if (fit$partial_sill == 0 || tied) {
+    fit$reason = 'Unidentifiable range'
+  } else if (sum(b$km_mean >= grid[best]) < 2) {
+    fit$reason = 'Too few lags to show levelling off within the fit window'
+  } else {
+    fit$range_km = grid[best]
+  }
+  fit
 }
 
 # The withheld cells' errors by diagnostic region (R/regions.R), month and own direction, for each
