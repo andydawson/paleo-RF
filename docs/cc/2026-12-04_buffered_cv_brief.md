@@ -30,3 +30,13 @@ places and must predict from what it learned about cover.
   training set.
 - Fitting jobs (count, memory, at most 6 verification jobs at once on the 48-core machine) and outputs.
 - Files and +added / -removed per file, moved and new separately, code, tests, spec, docs.
+
+## Decisions, 10 December 2026 (Chris)
+- Approved the agreed design (`2026-12-04_buffered_cv_reconciliation_codex_gpt6astra.md`), built after the
+  varying-coefficient candidate merges.
+- Running: staged prepare / fit / score steps, so the feasibility table is read before any fitting, with up to six
+  fits at once (about +90 lines; approved).
+- Buffer distance: set from error correlation, as Chris intended on 3 December (the 3 December record's "evidence,
+  not a rule" was the main session's wording, not his decision). Fit a variogram model to the held-back errors
+  the cheap check saved, per month and direction, detrended; show Chris the ranges; he chooses one distance; the
+  prepare step then shows feasibility at that distance. Design by Astra, review by Fable, line count before building.
