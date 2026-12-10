@@ -43,3 +43,9 @@ places and must predict from what it learned about cover.
 - 10 December (Chris): approved the agreed range analysis (`2026-12-10_cv_ranges_reconciliation_codex_gpt6astra.md`),
   to be built by Sol (OpenAI Codex, gpt-6.2-sol, ultra effort). Which model's ranges set the distance, and which
   statistic, Chris decides on seeing both.
+- 10 December (Chris), on seeing the ranges: keep every fitted range, including curves that peak and then fall,
+  with a note in the table (Astra's final view; no published method blanks curves by eye). Leave the two series
+  with no range within 2,000 km (no-location model, January direction 1 and October direction 2) out of the
+  summary, listed beside it. Which statistic sets the buffer is still open: Chris noted that using the chosen
+  model's ranges would be circular, since this cross-validation is what chooses the model.
+- Code fixes agreed by both reviewers of the range code wait until the distance is decided.
