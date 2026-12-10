@@ -40,3 +40,6 @@ places and must predict from what it learned about cover.
   not a rule" was the main session's wording, not his decision). Fit a variogram model to the held-back errors
   the cheap check saved, per month and direction, detrended; show Chris the ranges; he chooses one distance; the
   prepare step then shows feasibility at that distance. Design by Astra, review by Fable, line count before building.
+- 10 December (Chris): approved the agreed range analysis (`2026-12-10_cv_ranges_reconciliation_codex_gpt6astra.md`),
+  to be built by Sol (OpenAI Codex, gpt-6.2-sol, ultra effort). Which model's ranges set the distance, and which
+  statistic, Chris decides on seeing both.
