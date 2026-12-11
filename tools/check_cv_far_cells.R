@@ -28,6 +28,7 @@ check_inputs(holdouts, paths)
 target = holdouts$target
 hm = function(r) paste(r$holdout, r$month)
 CUTOFFS_KM = c(100, CV_NEARBY_KM, 500)
+BUFFER_KM = 590  # Chris, 11 December 2026: median of lin_cover_noloc's ranges
 VARIOGRAM_MODELS = c('loc100_linear', 'lin_cover_noloc')   # protocol 2's choice and its twin without location
 
 # cv_scoring_rows() with a cutoff and a side: 'under' at 250 km is protocol 2's own selection; a cell
@@ -123,6 +124,8 @@ fits = do.call(rbind, lapply(series, function(s)
   data.frame(s[1, c('errors', 'model', 'month', 'holdout', 'cells')], pairs_all = sum(s$pairs), max_km = s$max_km[1],
              cv_fit_range(s))))
 semivariogram_ranges = subset(fits, errors == 'detrended', select = -errors)
+semivariogram_ranges$correlation_at_buffer = with(semivariogram_ranges,
+  cv_spherical_correlation(BUFFER_KM, range_km, nugget, partial_sill))
 
 # Match the raw and detrended panel scales to show how much the plane changes the errors.
 colours = setNames(c('#0072B2', '#D55E00'), VARIOGRAM_MODELS)

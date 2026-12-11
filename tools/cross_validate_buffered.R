@@ -8,6 +8,8 @@
 
 source('tools/cross_validate_albedo.R')
 
+SENSITIVITY_KM = 838  # upper quartile of the ranges; no extra fits
+
 buffered_groups = function(cal, tail, seed) {
   rows = which(tail)
   rows = rows[order(cal$x[rows], cal$y[rows])]
@@ -25,6 +27,12 @@ buffered_excluded = function(cal, tail, group, buffer_km) {
 
 # Resolve input paths without creating product directories in the finished run.
 buffered_paths = function(run_dir) c(redirected_paths(run_dir), list(tag = ALBEDO_TAG))
+
+# Count each block once across geographic splits of the same direction and month.
+buffered_blocks = function(cells, direction_month, selected) {
+  blocks = cv_block(cells$x, cells$y)
+  lapply(split(blocks[selected], direction_month[selected]), unique)
+}
 
 stage_buffered_prepare = function(run_dir, out_dir, buffer_km) {
   run_dir = normalizePath(run_dir, mustWork = TRUE)
@@ -67,8 +75,8 @@ stage_buffered_prepare = function(run_dir, out_dir, buffer_km) {
   f = match(paste(validation$holdout, validation$month), paste(feasibility$split, feasibility$month))
   direction_month = paste(feasibility$direction, feasibility$month)
   usable = which(validation$selected & feasibility$usable[f])
-  pooled = split(cv_block(validation$x[usable], validation$y[usable]), direction_month[f[usable]])
-  feasibility$direction_month_blocks = lengths(lapply(pooled[direction_month], unique))
+  pooled = buffered_blocks(validation, direction_month[f], usable)
+  feasibility$direction_month_blocks = lengths(pooled[direction_month])
   feasibility$feasible = feasibility$usable & feasibility$direction_month_blocks >= CV_MIN_BLOCKS
   validation$feasible = feasibility$feasible[f]
 
@@ -119,13 +127,31 @@ stage_buffered_score = function(out_dir) {
   needed = h$feasibility[h$feasibility$feasible, ]
   predictions = read_predictions(out_dir, cv_file(out_dir, sprintf('predictions_%s_%s.rds', needed$split, needed$month)))
   frozen = h$validation[h$validation$feasible, ]
-  choice = cv_score_predictions(predictions, frozen, h$target, frozen$selected, h$seeds[['resample']])$choice
+  seed = h$seeds[['resample']]
+  choice = cv_score_predictions(predictions, frozen, h$target, frozen$selected, seed)$choice
+
+  direction = needed$direction[match(frozen$holdout, needed$split)]
+  direction_month = paste(direction, frozen$month, recycle0 = TRUE)
+  selected = frozen$selected & frozen$km >= SENSITIVITY_KM
+  blocks = buffered_blocks(frozen, direction_month, selected)
+  supported = names(blocks)[lengths(blocks) >= CV_MIN_BLOCKS]
+  selected = selected & direction_month %in% supported
+  sensitivity = cv_score_predictions(predictions, frozen, h$target, selected, seed)$choice
+  cells = unique(frozen[selected, c('x', 'y')])
+  direction_months = length(unique(direction_month))
+  cat(sprintf(paste0('%d km sensitivity uses %d rows, %d cells and %d blocks (%.1f%% of target weight). ',
+                     'The %d-block minimum excluded %d of %d direction-months.\n'),
+              SENSITIVITY_KM, sum(selected), nrow(cells), length(unique(unlist(blocks[supported]))),
+              100 * sensitivity$represented[1], CV_MIN_BLOCKS,
+              direction_months - length(supported), direction_months))
+
   coverage = h$target
   coverage$represented = coverage$group %in% frozen$group[frozen$selected]
   coverage$represented_weight = coverage$weight * coverage$represented / sum(coverage$weight)
   nearby = utils::read.csv(cv_file(h$run_dir, 'scores.csv'))
   cols = c('model', 'score', 'rmse', 'difference', 'se_difference', 'chosen')
   comparison = merge(nearby[, cols], choice[, cols], by = 'model', suffixes = c('_nearby', '_buffered'), sort = FALSE)
+  comparison[paste0(cols[-1], '_', SENSITIVITY_KM, 'km')] = sensitivity[match(comparison$model, sensitivity$model), cols[-1]]
   utils::write.csv(choice, cv_file(out_dir, 'scores.csv'), row.names = FALSE)
   utils::write.csv(cv_fit_status(predictions), cv_file(out_dir, 'fit_status.csv'), row.names = FALSE)
   utils::write.csv(coverage, cv_file(out_dir, 'coverage.csv'), row.names = FALSE)

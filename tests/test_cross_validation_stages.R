@@ -230,17 +230,32 @@ stopifnot(nrow(zero$validation) == nrow(nearby),
 low_band = cells[cells$feasible & cells$selected & cells$month == 'jan' & cells$ET == .56, ]
 stopifnot(setequal(as.integer(table(low_band$holdout)), c(1, 3)),
           !any(cv_scoring_rows(cells, target)), any(buffered$feasibility$scored_cells == 0))
+
+# Losing the .01 row changes January's score. February has one distant cell, too few blocks.
+closer = cells$x < -120 & cells$ET == .56
+buffered$validation$km = ifelse(cells$month == 'jan' & !closer, 838, 837)
+feb_far = which(cells$month == 'feb' & cells$feasible & cells$selected)[1]
+buffered$validation$km[feb_far] = 838
+saveRDS(buffered, cv_file(buffer_dir, 'holdouts.rds'))
 fit_and_predict = function(id, month, train, valid) {
   stopifnot(any(valid$ET > .53))
   mse = ifelse(valid$ET == .56, ifelse(valid$x < -120, .01, .09), .07)
+  if (id == 'loc12_tp50') mse = mse + ifelse(valid$x < -120, .01, .02)
   data.frame(model = id, predicted = valid[[month]] + sqrt(mse), converged = TRUE, status = 'stand-in')
 }
-invisible(capture.output({
+notes = capture.output({
   for (s in names(buffered$groups)) stage_buffered_fit(buffer_dir, s, months)
   stage_buffered_score(buffer_dir)
-}))
+})
 stopifnot(identical(run_file_md5(), run_before))
 choice = utils::read.csv(cv_file(buffer_dir, 'scores.csv'))
 stopifnot(isTRUE(all.equal(choice$score[choice$chosen], .07)))
+comparison = utils::read.csv(cv_file(buffer_dir, 'comparison.csv'))
+chosen = comparison[comparison$chosen_838km, ]
+competitor = comparison[comparison$model == 'loc12_tp50', ]
+stopifnot(identical(chosen$model, choice$model[choice$chosen]),
+          isTRUE(all.equal(chosen$score_838km, .08)), isTRUE(all.equal(chosen$rmse_838km, sqrt(.08))),
+          competitor$difference_838km > 0, competitor$se_difference_838km > 0,
+          any(grepl('50.0% of target weight). The 10-block minimum excluded 1 of 2 direction-months.', notes, fixed = TRUE)))
 unlink(dirname(run_dir), recursive = TRUE)
 cat('test_cross_validation_stages: all tests passed\n')
