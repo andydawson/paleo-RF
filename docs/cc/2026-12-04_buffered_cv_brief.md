@@ -61,3 +61,7 @@ places and must predict from what it learned about cover.
   (`2026-12-11_buffer_distance_review_fable.md`): the quartiles, 655 km with the two no-range series counted as
   long, ranges by direction, December as the reason against 838 km, the distance fixed before any buffered fit,
   and no claim of independence beyond it. The 838 km preparation is kept in reserve. Fits approved (2,160).
+- 11 December (Chris): approved two additions Fable suggested: a column giving each series' fitted correlation
+  left at the buffer distance (tools/check_cv_far_cells.R, about +5 lines with its test), and a no-fit
+  sensitivity check that re-scores the 590 km predictions on cells at least 838 km from training
+  (tools/cross_validate_buffered.R, a few lines). Both built after the fits start; neither changes the fits.
