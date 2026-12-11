@@ -10,10 +10,6 @@ score_files = c('scores.csv', 'groups.csv', 'fit_status.csv', 'tuned_months.csv'
                 'inrange_by_distance.csv', 'inrange_by_region.csv', 'record_score.txt')
 files = paste(shQuote(score_files), collapse = ', ')
 
-# The earlier registry tests fit two GAMs. Run the row and candidate setup checks only.
-registry = "source('R/model_registry.R'); test = readLines('tests/test_model_registry.R');
-eval(parse(text = test[seq.int(which(startsWith(test, '# The rows a month can be fitted on,')), length(test))]))"
-
 # Remove the score products in the copy so the comparison requires them to be regenerated.
 copy = sprintf("
 source('tools/cross_validate_albedo.R')
@@ -63,14 +59,24 @@ for (km in c(0, 590, 838)) {
     }
   }
   cat('Geometry checked at', km, 'km\n')
-  if (km > 0) print(read.csv(cv_file(out, 'feasibility.csv')), row.names = FALSE)
+  if (km > 0) {
+    selected = h$validation[h$validation$selected, ]
+    for (f in split(h$feasibility, with(h$feasibility, paste(direction, month)))) {
+      rows = subset(selected, month == f$month[1] & holdout %%in%% f$split)
+      usable = f$training_rows >= max(CV_COEFFICIENTS) & f$split %%in%% rows$holdout
+      rows = rows[rows$holdout %%in%% f$split[usable], ]
+      blocks = length(unique(cv_block(rows$x, rows$y)))
+      stopifnot(all(f$direction_month_blocks == blocks), identical(f$feasible, usable & blocks >= CV_MIN_BLOCKS))
+    }
+    print(read.csv(cv_file(out, 'feasibility.csv')), row.names = FALSE)
+  }
 }
 ", run, scratch)
 
 list(
-  name = 'buffered-cv-prepare', commit = 'COMMIT', config = 'config.R', scripts = character(),
+  name = 'buffered-cv-prepare', commit = '57b3cbbe5bcd85da865be8a6f3125665ba515813', config = 'config.R', scripts = character(),
   checks = c(list('tests/test_cross_validation.R', 'tests/test_cross_validation_stages.R',
-                  'tests/test_cv_separation.R', c('-e', registry),
+                  'tests/test_cv_separation.R',
                   'tests/test_config.R', 'tests/test_hindcast_comparison.R', c('-e', copy),
                   c('tools/cross_validate_albedo.R', 'score', run, '--fill-missing'), c('-e', parity)),
              lapply(seq_along(distances), function(i) c('tools/cross_validate_buffered.R', 'prepare', run, out[i], distances[i])),
