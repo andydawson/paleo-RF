@@ -5,10 +5,10 @@
 # modern (training) mixes, the northeast's high evergreen cover most of all. Ordinary or spatial
 # cross-validation tests predictions for mixes like the training ones; here each holdout withholds,
 # everywhere, the far end of a direction in which past mixes leave the modern range, so the model is
-# scored on mixes outside its own training range, as the hindcast is. No geographic buffer: the
-# hindcast predicts at the training cells' own locations (protocol, section 3).
+# scored on mixes outside its own training range, as the hindcast is. The buffered variant also
+# removes training cells near each tested group.
 #
-# Three steps, one function each, used by tools/cross_validate_albedo.R:
+# Shared by tools/cross_validate_albedo.R and tools/cross_validate_buffered.R:
 #   cv_directions() and cv_holdouts()  which cells each holdout withholds;
 #   cv_score()                         the weighted error of each model, and its uncertainty;
 #   cv_choose()                        the protocol's rule for choosing the model.
@@ -163,6 +163,7 @@ withheld_departure = function(valid, hull, directions, month) {
 }
 
 # Geometry uses each month's actual complete training rows, then remains frozen for every model.
+# For buffered splits, `excluded` covers the whole tail and the buffer around the tested group.
 validation_cells = function(cal, withheld, directions, month, holdout, excluded = withheld) {
   complete = complete_rows(cal, month)
   train = cal[complete & !excluded, ]
@@ -454,9 +455,6 @@ cv_fit_split = function(holdout, month, models, train, valid, cells, file, summa
 }
 
 cv_fit_status = function(predictions) {
-  if (is.null(predictions))
-    return(data.frame(holdout = character(), month = character(), model = character(), converged = logical(),
-                      status = character(), warnings = character(), retries = integer(), attempts = character()))
   unique(predictions[, intersect(c('holdout', 'month', 'model', 'converged', 'status', 'warnings', 'retries', 'attempts'), names(predictions))])
 }
 

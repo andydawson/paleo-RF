@@ -195,6 +195,9 @@ saveRDS(list(protocol_version = 2L, models = CV_MODELS, terms = vapply(CV_MODELS
              md5 = unname(input_md5(paths))), cv_file(run_dir, 'holdouts.rds'))
 zero_dir = file.path(dirname(run_dir), 'zero')
 buffer_dir = file.path(dirname(run_dir), 'buffered')
+run_file_md5 = function()
+  tools::md5sum(list.files(run_dir, all.files = TRUE, full.names = TRUE, recursive = TRUE))
+run_before = run_file_md5()
 invisible(capture.output({
   stage_buffered_prepare(run_dir, zero_dir, 0)
   stage_buffered_prepare(run_dir, buffer_dir, 250)
@@ -216,10 +219,12 @@ geometry = setdiff(names(nearby), 'holdout')
 cells = buffered$validation
 training_rows = vapply(zero$feasibility$month, function(m) sum(complete_rows(cal, m) & !withheld), 0L)
 stopifnot(nrow(zero$validation) == nrow(nearby),
+          identical(zero$groups, buffered$groups),
           isTRUE(all.equal(zero$validation[geometry], nearby[matched(zero$validation), geometry], check.attributes = FALSE)),
           identical(zero$feasibility$training_rows, unname(training_rows)),
           all(buffered$feasibility$training_rows <= training_rows),
-          all(cells$km >= 250), all(cells$distance + 1e-12 >= nearby$distance[matched(cells)]))
+          all(cells$km >= 250), all(cells$distance + 1e-12 >= nearby$distance[matched(cells)]),
+          any(cells$distance > nearby$distance[matched(cells)] + 1e-6))
 
 # Pool one .01 and three .09 errors across two splits in the shallower target band.
 low_band = cells[cells$feasible & cells$selected & cells$month == 'jan' & cells$ET == .56, ]
@@ -234,6 +239,7 @@ invisible(capture.output({
   for (s in names(buffered$groups)) stage_buffered_fit(buffer_dir, s, months)
   stage_buffered_score(buffer_dir)
 }))
+stopifnot(identical(run_file_md5(), run_before))
 choice = utils::read.csv(cv_file(buffer_dir, 'scores.csv'))
 stopifnot(isTRUE(all.equal(choice$score[choice$chosen], .07)))
 unlink(dirname(run_dir), recursive = TRUE)

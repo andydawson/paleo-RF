@@ -38,8 +38,7 @@ stage_buffered_prepare = function(run_dir, out_dir, buffer_km) {
   directions = nearby$directions
   target = nearby$target
   months = nearby$months
-  group_seeds = setNames(vapply(directions$direction, function(d) derive_seed(CV_SEED, 'buffered_cv', d), 0L),
-                         directions$direction)
+  group_seeds = vapply(directions$direction, function(d) derive_seed(CV_SEED, 'buffered_cv', d), 0L)
   groups = splits = list()
   validation = feasibility = NULL
   for (d in directions$direction) {
@@ -64,7 +63,7 @@ stage_buffered_prepare = function(run_dir, out_dir, buffer_km) {
       }
     }
   }
-  feasibility$usable = feasibility$training_rows >= 748 & feasibility$scored_cells > 0
+  feasibility$usable = feasibility$training_rows >= max(CV_COEFFICIENTS) & feasibility$scored_cells > 0
   f = match(paste(validation$holdout, validation$month), paste(feasibility$split, feasibility$month))
   direction_month = paste(feasibility$direction, feasibility$month)
   usable = which(validation$selected & feasibility$usable[f])
@@ -88,14 +87,12 @@ stage_buffered_prepare = function(run_dir, out_dir, buffer_km) {
   print(feasibility[, c('split', 'month', 'training_rows', 'scored_cells', 'blocks', 'nearest_training_km', 'feasible')],
         row.names = FALSE, digits = 4)
   omitted = feasibility[!feasibility$feasible, ]
-  if (nrow(omitted)) {
-    cat('Omitted geographic splits and months:\n')
-    summary = aggregate(month ~ split, omitted, paste, collapse = ', ')
-    for (s in summary$split) {
-      group = groups[[s]]
-      cat(sprintf('%s (lon %g to %g, lat %g to %g): %s\n', s, min(cal$x[group]), max(cal$x[group]),
-                  min(cal$y[group]), max(cal$y[group]), summary$month[summary$split == s]))
-    }
+  if (nrow(omitted)) cat('Omitted geographic splits and months:\n')
+  for (s in unique(omitted$split)) {
+    group = groups[[s]]
+    months = paste(omitted$month[omitted$split == s], collapse = ', ')
+    cat(sprintf('%s (lon %g to %g, lat %g to %g): %s\n', s, min(cal$x[group]), max(cal$x[group]),
+                min(cal$y[group]), max(cal$y[group]), months))
   }
 }
 
@@ -107,7 +104,6 @@ stage_buffered_fit = function(out_dir, split, months) {
   cal = readRDS(path_file(paths, 'calibration_table'))
   for (m in months) {
     feasible = h$feasibility$feasible[h$feasibility$split == split & h$feasibility$month == m]
-    if (length(feasible) != 1) stop('split or month was not frozen in the prepare stage')
     if (!feasible) { cat(split, m, ': not feasible; not fitted\n'); next }
     masks = h$splits[[split]][[m]]
     cells = h$validation[h$validation$holdout == split & h$validation$month == m, ]
@@ -121,8 +117,7 @@ stage_buffered_fit = function(out_dir, split, months) {
 stage_buffered_score = function(out_dir) {
   h = readRDS(cv_file(out_dir, 'holdouts.rds'))
   needed = h$feasibility[h$feasibility$feasible, ]
-  predictions = if (nrow(needed))
-    read_predictions(out_dir, cv_file(out_dir, sprintf('predictions_%s_%s.rds', needed$split, needed$month)))
+  predictions = read_predictions(out_dir, cv_file(out_dir, sprintf('predictions_%s_%s.rds', needed$split, needed$month)))
   frozen = h$validation[h$validation$feasible, ]
   choice = cv_score_predictions(predictions, frozen, h$target, frozen$selected, h$seeds[['resample']])$choice
   coverage = h$target
@@ -143,9 +138,9 @@ stage_buffered_score = function(out_dir) {
 if (sys.nframe() == 0L) {
   args = commandArgs(trailingOnly = TRUE)
   usage = 'usage: Rscript tools/cross_validate_buffered.R prepare <run-dir> <out-dir> <buffer-km> | fit <out-dir> <split> <month> [...] | score <out-dir>'
-  if (length(args) < 2 || !args[1] %in% c('prepare', 'fit', 'score') ||
-      (args[1] == 'prepare' && length(args) != 4) || (args[1] == 'fit' && length(args) < 4) ||
-      (args[1] == 'score' && length(args) != 2)) stop(usage, call. = FALSE)
+  valid_count = switch(args[1], prepare = length(args) == 4, fit = length(args) >= 4,
+                       score = length(args) == 2, FALSE)
+  if (!valid_count) stop(usage, call. = FALSE)
   if (args[1] == 'fit') suppressPackageStartupMessages(library(mgcv))
   switch(args[1],
     prepare = stage_buffered_prepare(args[2], args[3], as.numeric(args[4])),
