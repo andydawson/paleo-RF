@@ -233,10 +233,8 @@ cv_spherical = function(km, range_km) {
   1.5 * u - 0.5 * u^3
 }
 
-cv_spherical_correlation = function(km, range_km, nugget, partial_sill) {
-  correlation = partial_sill / (nugget + partial_sill) * (1 - cv_spherical(km, range_km))
-  replace(correlation, is.na(range_km), NA_real_)
-}
+cv_spherical_correlation = function(km, range_km, nugget, partial_sill)
+  partial_sill / (nugget + partial_sill) * (1 - cv_spherical(km, range_km))
 
 # Weighted least squares at each range. At a fixed range the two coefficients are linear.
 cv_fit_range = function(bins) {

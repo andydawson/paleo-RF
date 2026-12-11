@@ -131,7 +131,7 @@ stage_buffered_score = function(out_dir) {
   choice = cv_score_predictions(predictions, frozen, h$target, frozen$selected, seed)$choice
 
   direction = needed$direction[match(frozen$holdout, needed$split)]
-  direction_month = paste(direction, frozen$month, recycle0 = TRUE)
+  direction_month = paste(direction, frozen$month)
   selected = frozen$selected & frozen$km >= SENSITIVITY_KM
   blocks = buffered_blocks(frozen, direction_month, selected)
   supported = names(blocks)[lengths(blocks) >= CV_MIN_BLOCKS]
@@ -149,7 +149,7 @@ stage_buffered_score = function(out_dir) {
   coverage$represented = coverage$group %in% frozen$group[frozen$selected]
   coverage$represented_weight = coverage$weight * coverage$represented / sum(coverage$weight)
   nearby = utils::read.csv(cv_file(h$run_dir, 'scores.csv'))
-  cols = c('model', 'score', 'rmse', 'difference', 'se_difference', 'chosen')
+  cols = c('model', 'score', 'rmse', 'difference', 'se_difference', 'represented', 'chosen')
   comparison = merge(nearby[, cols], choice[, cols], by = 'model', suffixes = c('_nearby', '_buffered'), sort = FALSE)
   comparison[paste0(cols[-1], '_', SENSITIVITY_KM, 'km')] = sensitivity[match(comparison$model, sensitivity$model), cols[-1]]
   utils::write.csv(choice, cv_file(out_dir, 'scores.csv'), row.names = FALSE)

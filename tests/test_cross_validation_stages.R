@@ -255,6 +255,7 @@ chosen = comparison[comparison$chosen_838km, ]
 competitor = comparison[comparison$model == 'loc12_tp50', ]
 stopifnot(identical(chosen$model, choice$model[choice$chosen]),
           isTRUE(all.equal(chosen$score_838km, .08)), isTRUE(all.equal(chosen$rmse_838km, sqrt(.08))),
+          identical(chosen$represented_838km, .5),
           competitor$difference_838km > 0, competitor$se_difference_838km > 0,
           any(grepl('50.0% of target weight). The 10-block minimum excluded 1 of 2 direction-months.', notes, fixed = TRUE)))
 unlink(dirname(run_dir), recursive = TRUE)

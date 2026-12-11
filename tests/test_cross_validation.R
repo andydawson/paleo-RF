@@ -283,7 +283,7 @@ plane <- expand.grid(x = -3:3, y = 0:5)
 stopifnot(max(abs(cv_detrend(plane, with(plane, .1 + .2 * x - .3 * y)))) < 1e-12)
 stopifnot(isTRUE(all.equal(.01 + .04 * cv_spherical(c(50, 100, 200, 300), 200),
                           c(.0246875, .0375, .05, .05))))
-stopifnot(identical(cv_spherical_correlation(200, c(200, 100, 400, 400, NA), c(0, 0, 0, 1, 0), c(1, 1, 1, 1, 0)),
+stopifnot(identical(cv_spherical_correlation(200, c(200, 100, 400, 400, NA), c(0, 0, 0, 1, 0), c(1, 1, 1, 1, 1)),
                     c(0, 0, .3125, .15625, NA_real_)))
 lags <- c(50, 150, 250, 350, 450, 550)
 bins <- data.frame(km_to = lags + 50, km_mean = lags, pairs = c(5, 8, 12, 15, 20, 25),
