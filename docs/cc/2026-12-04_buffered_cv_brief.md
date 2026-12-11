@@ -56,3 +56,8 @@ places and must predict from what it learned about cover.
   the build specification against this design; its corrections were applied). Approved: the buffer distance is an
   input of the prepare command, recorded in the prepared file, instead of a constant in the tool (about +2 lines),
   so one verified version prepares at both 590 and 838 km.
+- 11 December (Chris): buffer distance 590 km, the median of the no-location model's ranges, after Fable judged it
+  defensible for the paper if the methods report what it leaves behind
+  (`2026-12-11_buffer_distance_review_fable.md`): the quartiles, 655 km with the two no-range series counted as
+  long, ranges by direction, December as the reason against 838 km, the distance fixed before any buffered fit,
+  and no claim of independence beyond it. The 838 km preparation is kept in reserve. Fits approved (2,160).
