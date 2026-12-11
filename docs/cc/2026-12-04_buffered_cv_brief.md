@@ -65,3 +65,6 @@ places and must predict from what it learned about cover.
   left at the buffer distance (tools/check_cv_far_cells.R, about +5 lines with its test), and a no-fit
   sensitivity check that re-scores the 590 km predictions on cells at least 838 km from training
   (tools/cross_validate_buffered.R, a few lines). Both built after the fits start; neither changes the fits.
+- 11 December (Chris): the 838 km re-score keeps the ten-block minimum per direction-month, as the main scores and
+  the far-cell check of 3 December do; thin direction-months are dropped and counted. Reading it: these are subsets
+  of the 590 km fits, not an 838 km buffer.
