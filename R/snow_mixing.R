@@ -47,8 +47,7 @@ mix_snow_predictions = function(snow_free_run, snowy_run, weights, month, retrie
   mix_product = function(free, snowy, response, keys) {
     if (!identical(free[keys], snowy[keys]))
       stop('Snow-free and snowy prediction rows differ for ', month, ' (', response, ')', call. = FALSE)
-    xy = c('x', 'y')
-    w = cells$value[vctrs::vec_match(free[xy], cells[xy])]
+    w = cells$value[match(paste(free$x, free$y), paste(cells$x, cells$y))]
     keep = !is.na(w)
     free[[response]] = (1 - w) * free[[response]] + w * snowy[[response]]
     free[keep, ]

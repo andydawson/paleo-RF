@@ -108,11 +108,11 @@ for (month in months) {
 
   alb_preds_month = read_input(run, path_file(paths, 'prediction_point_month', month = month))
   alb_preds_months = rbind(alb_preds_months,
-                           data.frame(alb_preds_month, month = rep(month, nrow(alb_preds_month))))
+                           data.frame(alb_preds_month, month = rep(month)))
 
   alb_preds_summary_month = read_input(run, path_file(paths, 'prediction_summary_month', month = month))
   alb_preds_summary_months = rbind(alb_preds_summary_months,
-                                   data.frame(alb_preds_summary_month, month = rep(month, nrow(alb_preds_summary_month))))
+                                   data.frame(alb_preds_summary_month, month = rep(month)))
 }
 
 # All months together: one row per cell, slice and month.

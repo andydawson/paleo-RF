@@ -11,5 +11,15 @@ list(
   copy     = lapply(inputs, function(p) c(file.path(legacy, p), p)),
   scripts  = c('scripts/5_calibration_eval.R', 'scripts/6_prediction_model.R'),
   anchors  = 'tests/anchors/interp-seed1-2026-10-14',
+  checks   = list(c('-e', "
+source('R/paths.R')
+dirs = commandArgs(TRUE)
+paths = list(tag = ALBEDO_TAG)
+files = c(vapply(MONTHS, function(m) path_file(paths, 'prediction_point_month', m), ''),
+          path_file(paths, 'prediction_point'))
+expected = unname(tools::md5sum(file.path(dirs[1], files)))
+stopifnot(!anyNA(expected), identical(unname(tools::md5sum(file.path(dirs[2], files))), expected))
+cat(length(files), 'point prediction files are byte-identical to the seed-1 gate\\n')
+", legacy, '.rundirs/snow-mixing-legacy')),
   rscript  = 'tools/rscript.sh',
   env      = c(THREADS = '8', CORES = '8-15'))

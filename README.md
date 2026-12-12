@@ -129,7 +129,7 @@ the first experiment remains reproducible at the commits in its verification spe
 
 | Tool | Reads | Writes |
 |---|---|---|
-| `tools/prepare_snow_weights.R` | `data/mod10cm/061/` granules and manifest; cell centres in `data/albedo_modis_cells.csv` | `data/snow_mod10cm_cells.csv` and its provenance note |
+| `tools/prepare_snow_weights.R` | `data/mod10cm/061/` granules and manifest; hindcast cell centres in `data/elev_land_mean_cells.csv` | `data/snow_mod10cm_cells.csv` and its provenance note |
 | `tools/cross_validate_albedo.R` (`holdouts`, `fit`, `score`) | run configuration; calibration table; historical cover; script 7a's area and ice fractions | `output/cross_validation_v2/`: frozen holdouts and target weights, predictions, fit summaries, selection scores, distance/direction reports and winner/model-8 in-range diagnostic |
 | `tools/check_cv_far_cells.R` (a protocol 2 run and an output folder) | saved holdouts and withheld predictions; the run's calibration table, historical cover and cell areas | scores under and over 100, 250 and 500 km from training, feasibility and far-cell tables, raw and detrended error semivariograms (CSV, PDF and PNG), and detrended spherical fits in `semivariogram_ranges.csv` |
 | `tools/check_cv_separation.R` (`prepare`, `capacity`, `recovery`, `summarize`) | the same inputs; run 1's April–May REML prediction fits; the CV winner | `output/cross_validation_v2/separation/`: frozen exchanges and synthetic responses, full-data capacity contrasts and conditional AIC, recovery replicates and pass rules |

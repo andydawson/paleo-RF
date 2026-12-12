@@ -1,7 +1,7 @@
-cell table: data/snow_mod10cm_cells.csv written 2026-12-12 15:08:49 UTC
+cell table: data/snow_mod10cm_cells.csv written 2026-12-12 15:57:29 UTC
 source: Hall and Riggs (2021), MODIS/Terra Snow Cover Monthly L3 Global 0.05Deg CMG, Version 61, NSIDC DAAC. doi:10.5067/MODIS/MOD10CM.061
 subset: available March 2000 to December 2009 granules, excluding the duplicate A2001184
 recipe: mean of valid 0-100 sub-cell values, then equal mean of available years, scaled to 0-1; night flags any code 211 (user guide, Table 1)
 granule manifest MD5: 9ce960f5921173893e8dde6c99d736bb
-study cells MD5: d73c54cca47b864284e430f87ef9ce3f
-aggregation code MD5: 91e028aedb19ce3e898a18ee2f523fb5
+study cells: data/elev_land_mean_cells.csv MD5: d07cd1cb8ca533a4a0157adb53a21b24
+aggregation code MD5: 868f47770f63f0c4c46f7b02408c91a4

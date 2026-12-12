@@ -6,7 +6,7 @@
 # analysis$albedo$statistic) and so in their months: the snowy run has no July or August fits, and
 # those months compare the all-days and snow-free runs rather than being left out. A diagnostic, not
 # a pipeline step. Run it by hand from the repository root, after the three runs have finished:
-#   Rscript tools/compare_hemlock_snow.R <output-dir> <all-days-run-dir> <snowy-run-dir> <snow-free-run-dir> [mixed-run-dir]
+#   Rscript tools/compare_hemlock_snow.R <output-dir> <all-days-run-dir> <snowy-run-dir> <snow-free-run-dir> [mixed-run-dir] [--fill-missing]
 # The three calibration runs are named by their albedo statistic; the optional fourth is named mixed.
 #
 # WHAT COMES IN, from each run directory, by the fixed names of R/paths.R (nothing is written there)
@@ -49,17 +49,18 @@ source('R/hindcast_comparison.R')
 library(dplyr)
 library(mgcv)                       # predict() for the saved fits
 
-args = commandArgs(trailingOnly = TRUE)
+command = tool_command_line()
+args = command$args
 if (!length(args) %in% 4:5) {
-  cat('usage: Rscript tools/compare_hemlock_snow.R <output-dir> <all-days-run-dir> <snowy-run-dir> <snow-free-run-dir> [mixed-run-dir]\n')
+  cat('usage: Rscript tools/compare_hemlock_snow.R <output-dir> <all-days-run-dir> <snowy-run-dir> <snow-free-run-dir> [mixed-run-dir] [--fill-missing]\n')
   quit(status = 2)
 }
 out_dir = args[1]
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
-runs = lapply(args[2:4], open_run, fill_missing = TRUE)
+runs = lapply(args[2:4], open_run, command$fill_missing)
 names(runs) = sapply(runs, function(run) run$cfg$analysis$albedo$statistic)
-if (length(args) == 5) runs$mixed = open_run(args[5], fill_missing = TRUE)
+if (length(args) == 5) runs$mixed = open_run(args[5], command$fill_missing)
 shared_settings = function(run) {
   analysis = run$cfg$analysis
   analysis$albedo$statistic = NULL
@@ -125,21 +126,19 @@ for (month in MONTHS) {
       fit = read_product(runs[[name]], 'calibration_prediction_fit', month = month)
       check_full_month_rows(fit, p$calibration, month)
       four_slices = unlist(lapply(c(6000, 5500, 5000, 4500), function(age) albedo_rows(p$point, age)))
-      if (length(four_slices))
-        check_saved_predictions(fit, p$point[four_slices, c('x', 'y', 'elev', 'OL', 'ET', 'ST')], p$point$alb_mean[four_slices],
-                                sprintf('run %s, %s, 6 to 4.5 ka', name, month))
+      check_saved_predictions(fit, p$point[four_slices, c('x', 'y', 'elev', 'OL', 'ET', 'ST')], p$point$alb_mean[four_slices],
+                              sprintf('run %s, %s, 6 to 4.5 ka', name, month))
       b = coef(fit); V = vcov(fit)
       contrast = unname(b['ST'] - b['ET'])
       contrast_se = sqrt(V['ST', 'ST'] + V['ET', 'ET'] - 2 * V['ST', 'ET'])
       rm(fit)
     }
     change = function(table) table$alb_mean[albedo_rows(table, 4500)] - table$alb_mean[albedo_rows(table, 6000)]
-    common_mean = function(value) if (length(cells)) area_mean(value, saved$area) else NA_real_
     row = data.frame(month = month, run = name, cells = length(cells), area_m2 = sum(saved$area),
-      change_6_to_4.5ka = common_mean(change(p$point)),
-      change_6_to_4.5ka_simulated = common_mean(change(p$simulated)),
-      vegetation_forcing_simulated = common_mean(saved$value),
-      vegetation_forcing_fitted = common_mean(sums_of(p$fitted)$value),
+      change_6_to_4.5ka = area_mean(change(p$point), saved$area),
+      change_6_to_4.5ka_simulated = area_mean(change(p$simulated), saved$area),
+      vegetation_forcing_simulated = area_mean(saved$value, saved$area),
+      vegetation_forcing_fitted = area_mean(sums_of(p$fitted)$value, saved$area),
       summergreen_minus_evergreen = contrast, summergreen_minus_evergreen_se = contrast_se)
     if ('mixed' %in% names(runs)) row$available_cells = length(available[[name]])
     results = rbind(results, row)
