@@ -24,6 +24,7 @@ added_files <- c(grep("output/calibration/calibration_prediction_fit_", cat_file
 # Chris, 2026-11-16).
 prepared_inputs <- c("data/elev_land_mean_cells.csv",
                      "data/albedo_modis_cells.csv", "data/albedo_modis_cells_provenance.txt",
+                     "data/snow_mod10cm_cells.csv", "data/snow_mod10cm_cells_provenance.txt",
                      "data/nadi1_fractions/nadi1_optimal.tif", "data/nadi1_fractions/nadi1_minimum.tif",
                      "data/nadi1_fractions/nadi1_maximum.tif")
 missing <- setdiff(cat_files, c(frozen, added_files, prepared_inputs))

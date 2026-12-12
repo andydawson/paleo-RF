@@ -70,3 +70,4 @@ data/paleo_predict_gam_summary_may_bluesky.RDS
 # is recorded separately. Ignored so they cannot be committed by mistake.
 data/era5/
 data/modis_albedo/
+data/mod10cm
