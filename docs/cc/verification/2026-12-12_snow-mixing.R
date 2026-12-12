@@ -94,7 +94,7 @@ cat('January retrieval retains', sum(keep), 'of', nrow(free), 'cell-slices; weig
 "
 list(
   name     = 'snow-mixing',
-  commit   = 'COMMIT',
+  commit   = 'c0c8f1368f01f12487e288ada2b84a57dd3c63c3',
   config   = 'config.R',
   settings = list(analysis = list(draws = list(seed = 1549466984), prediction = list(
     snow_weights = 'mod10cm', snow_free_run = sources[1], snowy_run = sources[2]))),
