@@ -74,3 +74,15 @@ final agreed design in `2026-12-12_snow_mixing_reconciliation_codex_gpt6astra.md
   `data/snow_mod10cm_cells.csv` once, with provenance and a catalogue entry; raw `data/mod10cm/` stays uncommitted.
 - **Retrieval-share gaps:** drop those cell-months; comparisons on common cell-months, coverage reported.
 - **Hemlock comparison extended** (about +37/-12): `tools/compare_hemlock_snow.R` takes an optional, labelled mixed run.
+
+## Decisions after the code reviews, 12 December 2026 (Chris)
+
+Reviews: `2026-12-12_snow_mixing_code_review_codex_gpt6astra.md`, `2026-12-12_snow_mixing_code_review_fable.md`;
+reconciliation `2026-12-12_snow_mixing_code_reconciliation.md`.
+- **Fix list approved** (about +26 net, plus 48 data rows): weights table from the hindcast's 2,870 cells; base-R
+  matching instead of vctrs; remove the hemlock tool's empty-month checks; restore `rep(month)` in script 6; drop the
+  provenance catalogue row; tighter tests and specs (full-cell coverage, retrieval route through script 6, forcing
+  against the baseline on common cells, point-output hashes, asymmetric draws); methods draft and changelog updated.
+- **Night rule kept** as approved (weight 1 only where missing and night-coded).
+- **Retrieval-share gaps:** keep the drop rule; annual values use the months available, coverage reported.
+- **Old saved settings in the hemlock tool:** reuse `--fill-missing`, as the other comparison tools do.
