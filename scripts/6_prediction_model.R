@@ -18,52 +18,63 @@ library(mgcv)
 library(gratia)
 library(reshape2)
 
-# Simulated draws per prediction (config.R analysis$draws, questions A2, A3), and the base
-# random seed of this run, recorded in its manifest (R/random.R).
-source('R/random.R')
-n_draws   = cfg$analysis$draws$prediction
-seed_base = base_seed(cfg$analysis$draws$seed)
-run_record(run, 'random_seed', list(setting = cfg$analysis$draws$seed, base = seed_base))
-
-
 # The months analysed, from config.R (analysis$months); month names and
 # numbers come from the shared calendar, R/calendar.R.
 source('R/calendar.R')
 months = cfg$analysis$months
 
-lct_interp_paleo = read_input(run, path_file(paths, 'lct_paleo'))
-# The slice column is called 'year' in the prediction tables.
-names(lct_interp_paleo)[names(lct_interp_paleo) == 'ages'] = 'year'
+prediction = cfg$analysis$prediction
+mix_snow = prediction$snow_weights != 'none'
+if (mix_snow) {
+  source('R/snow_mixing.R')
+  retrieval_column = NULL
+  if (prediction$snow_weights == 'mod10cm') {
+    weights = read_input(run, path_file(paths, 'snow_mod10cm_cells'), read.csv)
+  } else {
+    weights = read_input(run, path_file(paths, 'albedo_modis_cells'), read.csv)
+    retrieval_column = paste0(cfg$analysis$albedo$version, '_share_snowy')
+  }
+} else {
+  # Simulated draws per prediction (questions A2, A3), and their recorded base seed.
+  source('R/random.R')
+  n_draws   = cfg$analysis$draws$prediction
+  seed_base = base_seed(cfg$analysis$draws$seed)
+  run_record(run, 'random_seed', list(setting = cfg$analysis$draws$seed, base = seed_base))
+  lct_interp_paleo = read_input(run, path_file(paths, 'lct_paleo'))
+  # The slice column is called 'year' in the prediction tables.
+  names(lct_interp_paleo)[names(lct_interp_paleo) == 'ages'] = 'year'
+}
 
 for (month in months){
 
   print(month)
 
-  cal_interp_model = read_input(run, path_file(paths, 'calibration_selected', month = month))
+  if (mix_snow) {
+    mixed = mix_snow_predictions(prediction$snow_free_run, prediction$snowy_run, weights, month, retrieval_column)
+    run_record(run, paste0('snow_sources_', month), mixed$files)
+    point_predictions = mixed$points
+    response_samples = mixed$samples
+    rm(mixed)
+  } else {
+    cal_interp_model = read_input(run, path_file(paths, 'calibration_selected', month = month))
 
-  print(">>Predict")
-  fitted_albedo = predict.gam(cal_interp_model,
-                                             newdata = lct_interp_paleo ,
-                                             type    = 'response')
-  point_predictions = data.frame(lct_interp_paleo,
-                                        alb_mean = fitted_albedo)
+    print(">>Predict")
+    fitted_albedo = predict.gam(cal_interp_model, newdata = lct_interp_paleo, type = 'response')
+    point_predictions = data.frame(lct_interp_paleo, alb_mean = fitted_albedo)
+
+    print(">>Simulate")
+    response_draws = simulate(cal_interp_model,
+                              nsim = n_draws,
+                              seed = derive_seed(seed_base, '6_prediction_model', month, 'prediction'),
+                              data = lct_interp_paleo)
+    response_table = data.frame(lct_interp_paleo, response_draws)
+    response_samples = melt(response_table, id.vars = c('year', 'x', 'y', 'elev', 'ET', 'OL', 'ST'))
+    colnames(response_samples) = c('year', 'x', 'y', 'elev', 'ET', 'OL', 'ST', 'iter', 'value')
+    response_samples$iter = draw_index(response_samples$iter)
+  }
 
   # One row per cell and slice (year): this month's point prediction (alb_mean).
   write_output(run, point_predictions, path_file(paths, 'prediction_point_month', month = month))
-
-  print(">>Simulate")
-  response_draws = simulate(cal_interp_model,
-                                  nsim = n_draws,
-                                  seed = derive_seed(seed_base, '6_prediction_model', month, 'prediction'),
-                                  data = lct_interp_paleo)
-
-  response_table = data.frame(lct_interp_paleo,
-                                       response_draws)
-
-  response_samples = melt(response_table, id.vars = c('year', 'x', 'y', 'elev', 'ET', 'OL', 'ST'))
-  colnames(response_samples) = c('year', 'x', 'y', 'elev', 'ET', 'OL', 'ST', 'iter', 'value')
-
-  response_samples$iter = draw_index(response_samples$iter)
 
   # One row per cell, slice and simulated draw (iter).
   write_output(run, response_samples, path_file(paths, 'prediction_samples_month', month = month))
@@ -97,11 +108,11 @@ for (month in months) {
 
   alb_preds_month = read_input(run, path_file(paths, 'prediction_point_month', month = month))
   alb_preds_months = rbind(alb_preds_months,
-                           data.frame(alb_preds_month, month = rep(month)))
+                           data.frame(alb_preds_month, month = rep(month, nrow(alb_preds_month))))
 
   alb_preds_summary_month = read_input(run, path_file(paths, 'prediction_summary_month', month = month))
   alb_preds_summary_months = rbind(alb_preds_summary_months,
-                                   data.frame(alb_preds_summary_month, month = rep(month)))
+                                   data.frame(alb_preds_summary_month, month = rep(month, nrow(alb_preds_summary_month))))
 }
 
 # All months together: one row per cell, slice and month.

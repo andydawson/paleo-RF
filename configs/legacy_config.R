@@ -74,6 +74,8 @@ list(
     # simulate() call gets its own seed derived from it (R/random.R).
     draws = list(evaluation = 100, prediction = 100, seed = 1),
 
+    prediction = list(snow_weights = "none", snow_free_run = NULL, snowy_run = NULL),
+
     # The coarse time slices, years BP. Consecutive pairs bound the seven periods of
     # the forcing summary (script 9) and of script 7's coarse differences; period
     # labels such as '0.05 - 0.5 ka' are made from these numbers. The oldest is 12000

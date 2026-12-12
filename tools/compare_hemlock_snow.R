@@ -1,15 +1,13 @@
-# compare_hemlock_snow.R: the all-days, snowy and snow-free runs over the hemlock decline, month by
-# month, to see whether fitting snowy and snow-free days separately changes the modelled albedo
-# change and vegetation forcing.
+# compare_hemlock_snow.R: the all-days, snowy, snow-free and optionally mixed runs over the hemlock
+# decline, month by month, to compare modelled albedo change and vegetation forcing.
 #
 # WHY (Chris, 4 December 2026; design: docs/cc/2026-12-04_hemlock_snow_comparison_reconciliation_codex_gpt6astra.md).
 # The three runs differ only in which days' albedo they were calibrated on (config_used.R,
 # analysis$albedo$statistic) and so in their months: the snowy run has no July or August fits, and
 # those months compare the all-days and snow-free runs rather than being left out. A diagnostic, not
 # a pipeline step. Run it by hand from the repository root, after the three runs have finished:
-#   Rscript tools/compare_hemlock_snow.R <output-dir> <all-days-run-dir> <snowy-run-dir> <snow-free-run-dir>
-# Each run is named by its albedo statistic. Their settings must match apart from the statistic and
-# the months. Snow weighting (mixing snowy and snow-free albedo per cell) is not done here.
+#   Rscript tools/compare_hemlock_snow.R <output-dir> <all-days-run-dir> <snowy-run-dir> <snow-free-run-dir> [mixed-run-dir]
+# The three calibration runs are named by their albedo statistic; the optional fourth is named mixed.
 #
 # WHAT COMES IN, from each run directory, by the fixed names of R/paths.R (nothing is written there)
 #   config_used.R                                                  the run's settings
@@ -19,9 +17,10 @@
 #   output/prediction/paleo_interp_predict_gam_summary_bluesky.RDS script 6: the mean of the simulated
 #       albedo, which the forcing is made from
 #   output/forcing/RF_holocene_all_cases.RDS                       script 8: forcing, kernel, area and ice
+#   The mixed run supplies settings, prediction tables and forcing only.
 #
 # WHAT GOES OUT, into <output-dir>
-#   hemlock_by_month_and_run.csv  one row per month and run that has it (34): the northeast (80 to 66 W,
+#   hemlock_by_month_and_run.csv  one row per month and run that has it: the northeast (80 to 66 W,
 #                                 40 to 48 N) from 6 to 4.5 ka; the header lines (#) say what each column is
 #   record.txt                    the code version, the runs, their settings and the MD5 sum of every file read
 #
@@ -51,25 +50,32 @@ library(dplyr)
 library(mgcv)                       # predict() for the saved fits
 
 args = commandArgs(trailingOnly = TRUE)
-if (length(args) != 4) {
-  cat('usage: Rscript tools/compare_hemlock_snow.R <output-dir> <all-days-run-dir> <snowy-run-dir> <snow-free-run-dir>\n')
+if (!length(args) %in% 4:5) {
+  cat('usage: Rscript tools/compare_hemlock_snow.R <output-dir> <all-days-run-dir> <snowy-run-dir> <snow-free-run-dir> [mixed-run-dir]\n')
   quit(status = 2)
 }
 out_dir = args[1]
 dir.create(out_dir, recursive = TRUE, showWarnings = FALSE)
 
-runs = lapply(args[-1], open_run, fill_missing = FALSE)
+runs = lapply(args[2:4], open_run, fill_missing = TRUE)
 names(runs) = sapply(runs, function(run) run$cfg$analysis$albedo$statistic)
-# The runs may differ in the days they were calibrated on (and so in their months) only.
-shared_settings = function(run) { analysis = run$cfg$analysis; analysis$albedo$statistic = NULL; analysis$months = NULL; analysis }
+if (length(args) == 5) runs$mixed = open_run(args[5], fill_missing = TRUE)
+shared_settings = function(run) {
+  analysis = run$cfg$analysis
+  analysis$albedo$statistic = NULL
+  analysis$months = NULL
+  analysis$prediction = NULL
+  analysis
+}
 for (name in names(runs)[-1]) if (!identical(shared_settings(runs[[name]]), shared_settings(runs[[1]])))
-  stop('run ', name, ' differs from ', names(runs)[1], ' in more than the albedo statistic and the months (config_used.R, analysis)', call. = FALSE)
+  stop('run ', name, ' differs from ', names(runs)[1], ' in more than the albedo statistic, months and prediction settings (config_used.R, analysis)', call. = FALSE)
 slices = runs[[1]]$cfg$analysis$ages
 
 # Each run's northeast: the fitted and the simulated albedo at the four slices, script 8's steps of the
 # interval, and per cell and month the saved forcing and the forcing from the fitted albedo, summed.
 northeast_interval = function(rows) rows[separation_northeast(rows) & rows$year >= HEMLOCK_INTERVAL[1] & rows$year <= HEMLOCK_INTERVAL[2], ]
-products = lapply(runs, function(run) {
+products = lapply(names(runs), function(name) {
+  run = runs[[name]]
   point = northeast_interval(read_product(run, 'prediction_point'))
   simulated = northeast_interval(read_product(run, 'prediction_summary'))
   forcing = read_product(run, 'forcing')
@@ -94,55 +100,68 @@ products = lapply(runs, function(run) {
                      data.frame(cell = ends$cell_id, month = ends$month, young = ends$young, old = ends$old))
   if (!isTRUE(gap <= 1e-9)) stop('run ', run$dir, ': the steps of the hemlock interval do not sum to the change between its ends', call. = FALSE)
   steps$rf_fitted = forcing_from(point)
-  list(point = point, simulated = simulated, calibration = read_product(run, 'calibration_table'),
+  list(point = point, simulated = simulated,
+       calibration = if (name != 'mixed') read_product(run, 'calibration_table'),
        saved = period_cell_months(steps, 'rf_hadgem_veg_part'), fitted = period_cell_months(steps, 'rf_fitted'),
        cell_xy = unique(steps[, c('cell_id', 'x', 'y')]))
 })
+names(products) = names(runs)
 
 results = NULL
 for (month in MONTHS) {
   # The runs whose months include this one (the snowy run has no July or August), and the cells with a
   # finite sum over the three steps in every one of them: one denominator for every run of the month.
   present = names(runs)[sapply(runs, function(run) month %in% run$cfg$analysis$months)]
-  cells = Reduce(intersect, lapply(products[present], function(p) p$saved$cell_id[p$saved$month == month & is.finite(p$saved$value)]))
+  available = lapply(products[present], function(p) p$saved$cell_id[p$saved$month == month & is.finite(p$saved$value)])
+  cells = Reduce(intersect, available)
   for (name in present) {
     p = products[[name]]
     xy = p$cell_xy[match(cells, p$cell_xy$cell_id), ]
     albedo_rows = function(table, age) match(paste(xy$x, xy$y, age, month), row_key(table))
     sums_of = function(sums) { sums = sums[sums$month == month, ]; sums[match(cells, sums$cell_id), ] }
     saved = sums_of(p$saved)
-    fit = read_product(runs[[name]], 'calibration_prediction_fit', month = month)
-    check_full_month_rows(fit, p$calibration, month)   # fitted on exactly this month's calibration rows (R/cv_separation.R)
-    four_slices = unlist(lapply(c(6000, 5500, 5000, 4500), function(age) albedo_rows(p$point, age)))
-    check_saved_predictions(fit, p$point[four_slices, c('x', 'y', 'elev', 'OL', 'ET', 'ST')], p$point$alb_mean[four_slices],
-                            sprintf('run %s, %s, 6 to 4.5 ka', name, month))
+    contrast = contrast_se = NA_real_
+    if (name != 'mixed') {
+      fit = read_product(runs[[name]], 'calibration_prediction_fit', month = month)
+      check_full_month_rows(fit, p$calibration, month)
+      four_slices = unlist(lapply(c(6000, 5500, 5000, 4500), function(age) albedo_rows(p$point, age)))
+      if (length(four_slices))
+        check_saved_predictions(fit, p$point[four_slices, c('x', 'y', 'elev', 'OL', 'ET', 'ST')], p$point$alb_mean[four_slices],
+                                sprintf('run %s, %s, 6 to 4.5 ka', name, month))
+      b = coef(fit); V = vcov(fit)
+      contrast = unname(b['ST'] - b['ET'])
+      contrast_se = sqrt(V['ST', 'ST'] + V['ET', 'ET'] - 2 * V['ST', 'ET'])
+      rm(fit)
+    }
     change = function(table) table$alb_mean[albedo_rows(table, 4500)] - table$alb_mean[albedo_rows(table, 6000)]
-    b = coef(fit); V = vcov(fit)
-    results = rbind(results, data.frame(month = month, run = name, cells = length(cells), area_m2 = sum(saved$area),
-      change_6_to_4.5ka = area_mean(change(p$point), saved$area),
-      change_6_to_4.5ka_simulated = area_mean(change(p$simulated), saved$area),
-      vegetation_forcing_simulated = area_mean(saved$value, saved$area),
-      vegetation_forcing_fitted = area_mean(sums_of(p$fitted)$value, saved$area),
-      summergreen_minus_evergreen = unname(b['ST'] - b['ET']),
-      summergreen_minus_evergreen_se = sqrt(V['ST', 'ST'] + V['ET', 'ET'] - 2 * V['ST', 'ET'])))
-    rm(fit)
+    common_mean = function(value) if (length(cells)) area_mean(value, saved$area) else NA_real_
+    row = data.frame(month = month, run = name, cells = length(cells), area_m2 = sum(saved$area),
+      change_6_to_4.5ka = common_mean(change(p$point)),
+      change_6_to_4.5ka_simulated = common_mean(change(p$simulated)),
+      vegetation_forcing_simulated = common_mean(saved$value),
+      vegetation_forcing_fitted = common_mean(sums_of(p$fitted)$value),
+      summergreen_minus_evergreen = contrast, summergreen_minus_evergreen_se = contrast_se)
+    if ('mixed' %in% names(runs)) row$available_cells = length(available[[name]])
+    results = rbind(results, row)
   }
 }
 
 write_table(results, file.path(out_dir, 'hemlock_by_month_and_run.csv'), c(
   'The northeast (80 to 66 W, 40 to 48 N) over the hemlock decline, 6 to 4.5 ka (the steps ending at 5500, 5000 and 4500 BP), by month and run.',
   'SIGNS: a positive albedo change is BRIGHTER; a positive forcing is WARMING.',
-  sprintf('Runs, named by the days their albedo was calibrated on: %s. Each month has the runs whose months include it (the snowy run has no July or August).', paste(names(runs), collapse = ', ')),
+  sprintf('Runs%s: %s. Each month has the runs whose months include it (the snowy run has no July or August).',
+          if ('mixed' %in% names(runs)) '' else ', named by the days their albedo was calibrated on', paste(names(runs), collapse = ', ')),
   'cells, area_m2: the cells with all three steps in every run of that month, and their area; every run of a month uses the same cells.',
   'change_6_to_4.5ka: the 4.5 ka minus the 6 ka fitted albedo (predict(), no simulation), area-weighted; _simulated: the same from the pipeline\'s albedo (the mean of the simulated albedo).',
   'vegetation_forcing_simulated: script 8\'s HadGEM3 vegetation part (rf_hadgem_veg_part) summed over the three steps, area-weighted, in W/m2 over the region; vegetation_forcing_fitted: the same equation on the fitted albedo.',
-  'summergreen_minus_evergreen (and _se): the fit\'s summergreen minus evergreen coefficient, logit scale: the whole domain\'s response to summergreen replacing evergreen with open land fixed, not a northeast quantity.'))
+  'summergreen_minus_evergreen (and _se): the fit\'s summergreen minus evergreen coefficient, logit scale: the whole domain\'s response to summergreen replacing evergreen with open land fixed, not a northeast quantity.',
+  if ('mixed' %in% names(runs)) 'Mixed rows use the weighted point predictions in the fitted columns and have no fit coefficients. available_cells gives each run\'s count before taking the common cells.'))
 
 write_record(file.path(out_dir, 'record.txt'), c('mgcv', 'dplyr'), c(
   sprintf('run %s: %s', names(runs), sapply(runs, function(run) run$dir)),
   sprintf('months of %s: %s', names(runs), sapply(runs, function(run) paste(run$cfg$analysis$months, collapse = ' '))),
   sprintf('hemlock interval: %s to %s BP; HadGEM3 kernel', HEMLOCK_INTERVAL[2], HEMLOCK_INTERVAL[1])))
 
-options(width = 200)
+options(width = 220)
 print(results, row.names = FALSE, digits = 3)
 cat('\nwritten to', out_dir, '\n')
