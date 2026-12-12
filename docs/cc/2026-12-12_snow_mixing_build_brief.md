@@ -61,3 +61,16 @@ results like the baseline's?).
 4. Files, and +added / -removed lines per file (code, tests, spec, documents). Every architectural addition named
    separately with its own line count, so Chris can approve each. Keep checks to what the decisions need.
 5. Questions only Chris or Andria can decide; Not worth doing.
+
+## Decisions after the design reconciliation, 12 December 2026 (Chris)
+
+Design: `2026-12-12_snow_mixing_design_codex_gpt6astra.md`, Fable's review `2026-12-12_snow_mixing_design_review_fable.md`,
+final agreed design in `2026-12-12_snow_mixing_reconciliation_codex_gpt6astra.md` ("Final minimal design").
+- **Core build approved** (about +159/-37): `R/snow_mixing.R` with `mod10cm_weights()` (moved from the map tool, which
+  calls it) and `mix_snow_predictions()`; settings `snow_weights = 'none' | 'mod10cm' | 'retrieval_share'`,
+  `snow_free_run`, `snowy_run`; a short script 6 branch; ordered-row identity stop; July/August snow-free; night rule:
+  weight 1 only where the final MOD10CM value is missing and a contributing value was night (211).
+- **Committed weights table approved** (about +26 plus data): `tools/prepare_snow_weights.R` builds
+  `data/snow_mod10cm_cells.csv` once, with provenance and a catalogue entry; raw `data/mod10cm/` stays uncommitted.
+- **Retrieval-share gaps:** drop those cell-months; comparisons on common cell-months, coverage reported.
+- **Hemlock comparison extended** (about +37/-12): `tools/compare_hemlock_snow.R` takes an optional, labelled mixed run.
