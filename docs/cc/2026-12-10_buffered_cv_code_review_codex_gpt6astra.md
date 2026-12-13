@@ -1,0 +1,21 @@
+What this is: Astra's independent code review of the buffered cross-validation (git diff 1600d82 9775754), 10 December 2026. Who wrote it: Astra (OpenAI Codex, gpt-6-astra), read-only.
+
+**One verification gap; no demonstrated implementation defect in `1600d82..9775754`.**
+
+- **[tests/test_cross_validation_stages.R:224](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/tests/test_cross_validation_stages.R:224), [verification spec:54](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/docs/cc/verification/2026-12-10_buffered-cv-prepare.R:54): pooled feasibility is insufficiently tested.** Neither challenges ten **distinct** blocks across **usable** splits. Existing 747/748 tests exercise another function; the real preparations have at least eleven blocks. Incorrectly counting duplicate blocks or unusable contributors could pass. Add one nine-to-ten-block fixture with shared blocks and a 747-row contributor excluded. **Cost: +12–20 test lines; no production change.**
+
+Deletions and moves checked first: `fit_and_predict` is unchanged; candidate checkpointing and failure retention are preserved. Geometry and scoring have the necessary exclusion-mask, empty-row and frozen-selection adaptations. All **14 nearby score products independently match byte-for-byte** between the saved run and trial outputs.
+
+The scientific logic matches the specification: sorted spherical-coordinate k-means, four groups, `nstart=25`, direction-derived seeds; strict `< buffer`; whole-tail exclusion; monthly-missing members still exclude neighbours. The hand distances are 222.39/233.80 km excluded and 333.58 km retained. Geometry uses remaining complete training rows. Selection, ≥748 rows, and ten distinct blocks pooled across usable splits are correct on inspection. Predictions pool before scoring: `(0.01 + 3×0.09)/4 = 0.07`. Paired differences and both choices retain the existing scoring rules.
+
+Output paths respect the separate destination; the spec performs no model fits. Saved preparations retain **135/144** split-months at 590 km and **131/144** at 838 km.
+
+For the **154-line tool**, inlining `buffered_excluded()` saves about three lines, although its name improves readability. No honest 24-line cut preserves required reporting. Two proposed findings were dropped: an additional score record and broader path guards would expand the agreed contract.
+
+The analysis design remains the [approved recipe](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/docs/cc/2026-12-10_cv_ranges_reconciliation_codex_gpt6astra.md): signed withheld errors separately by model/month/direction; detrend `error ~ longitude + latitude`; reuse 100-km great-circle bins; fit nonnegative nugget-plus-spherical variograms using \(N/\bar h^2\) weights and a 10-km range grid through 2,000 km. Report every fitted range and raw/detrended curves, flagging peak-then-decline behaviour. The [range table](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/.scratch_ranges/out2/semivariogram_ranges.csv) gives no-location median **590 km**, upper quartile **837.5 km**; January d1 and October d2 remain unresolved and excluded from summaries. Chris chooses after feasibility.
+
+Supporting passages were checked in [Roberts](https://doi.org/10.1111/ecog.02881), [Telford–Birks](https://doi.org/10.1016/j.quascirev.2008.12.020), [Ploton](https://doi.org/10.1038/s41467-020-18321-y) and [Valavi](https://doi.org/10.1111/2041-210X.13107). They support the approach, not this exact recipe or guaranteed independence.
+
+R could not start under read-only permissions; saved logs report passes, but exact-commit verification remains outstanding. Reference-checker requests failed DNS; browser verification succeeded. No files changed or pushed.
+
+Unmerged: `buffered-cv-1204` awaits review/verification; `annotated-interp` and `northeast-forest-check` are retained references. Occupied: this checkout, main, feature, questions, and 90 detached verification worktrees; other worktrees’ pending work was not audited.
