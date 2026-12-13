@@ -1,0 +1,13 @@
+**No actionable defects found in `eb5f28b..d741041`. Corrective line cost: 0.**
+
+- [R/cross_validation.R:236](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/R/cross_validation.R:236): for positive lag, `1 − γ(h)/(nugget + partial_sill)` gives exactly the implemented formula. It becomes zero at/beyond the spherical range. The test correctly expects `.3125` without nugget and `.15625` with equal nugget and partial sill. At zero, correlation is one; the sole caller uses 590 km. One hypothetical zero-lag extension was dropped because it fixes no current calculation.
+
+- [tools/cross_validate_buffered.R:135](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/tools/cross_validate_buffered.R:135): `km >= 838` is correctly inclusive. `validation_cells()` calculates nearest distance against monthly complete, nonexcluded rows—the same rows supplied to fitting. Selection retains positive-target rows, then requires ten distinct blocks pooled across geographic splits within each original direction-month.
+
+- [tools/cross_validate_buffered.R:32](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/tools/cross_validate_buffered.R:32): the helper preserves preparation’s block counts, including absent groups. Moving `unique()` before list indexing is equivalent.
+
+- [tools/cross_validate_buffered.R:139](/home/expert/Documents/contracting/Andria/paleo-RF-wt/buffered-cv/tools/cross_validate_buffered.R:139): unchanged scoring preserves group weights, renormalization over represented groups, represented share and paired one-SE selection. Reusing the seed is appropriate: models share resamples **within each subset**; sampled block identities need not match across distances.
+
+The new integration assertions check 837/838 selection, insufficient-block exclusion, MSE `.08`, RMSE and 50% represented weight. Existing tests cover unequal weights, reproducibility and one-SE arithmetic. I inspected these tests without executing them. Located PASS evidence covers `57b3cbb`; **`d741041` still needs exact-commit verification before merge.** No unapproved changes found; the six fit specifications implement previously approved jobs.
+
+Read-only session; no files changed or push needed. Unmerged branches: `buffered-cv-1204` awaits fits, verification and integration; `annotated-interp` awaits documentation retirement; `northeast-forest-check` records dropped work. Occupied worktrees: `buffered-cv` awaits that work; root (`i16b-calibration`) and `feature` retain merged work; `questions` holds `chris-dev`. There are 96 detached verification worktrees, including six fit checkouts awaiting completion; remaining cleanup decisions were not established here.
