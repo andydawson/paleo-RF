@@ -49,3 +49,30 @@ vegetation-associated albedo change under varied or increased past snow.
    on its own; and **Not worth doing**.
 
 Plain words, no time estimates. Findings carry file and line.
+
+## Decisions after the design reconciliation, 13 December 2026 (Chris)
+
+Records: Astra's design, Fable's review (`2026-12-12_past_snow_scenarios_review_fable.md`) and Astra's reconciliation
+(`2026-12-13_past_snow_scenarios_reconciliation_codex_gpt6astra.md`).
+- **No ramp.** Snow held fixed over age for now, so the forcing stays vegetation forcing under an assumed snow level;
+  splitting out a snow term for changing snow is probably for later.
+- **Several fixed levels**, for example to test the assumption that the Holocene was snowier than today. Astra 6.3
+  designs the fixed levels (design round 2, below).
+- **Approved addition:** a weights value `'all_snowy'` (weight 1 in every cell-month; July and August stay snow-free
+  through the existing rule), about +6/-3 in `scripts/6_prediction_model.R`, `R/config_schema.R`, `config.R`,
+  `tests/test_config.R` (mechanism as Fable stated it on 13 December). Held until the fixed-levels design, which may
+  cover it.
+- **TraCE:** one snow-fraction file to be inspected (approved); see the session's report.
+
+## Design round 2: fixed snow levels (Astra 6.3)
+
+Deliver: a small set of fixed snow levels, each constant over age, that let the paper test how its vegetation forcing
+depends on assumed snow, including a snowier-than-today Holocene. For each level: how its weights are made from what is
+here (MOD10CM weights; the approved `'all_snowy'`), in the least code, preferably one rule applied to today's weights
+inside `R/snow_mixing.R` or script 6 rather than new tables; published precedent or the observed range it rests on
+(for example how much snowier the mid-Holocene may have been, from proxies or models, checked with DOIs); and what
+each level can and cannot claim. Whether the approved `'all_snowy'` is subsumed. Recall the snowy model's thin
+support in the northeast in May, June and September. The first runs and comparisons (reuse the existing comparison
+tools; levels between finished runs are exact blends of their rows only where weights are the same everywhere —
+say where that holds). Files with +added/-removed per file, each architectural addition separately. Questions only
+Chris or Andria can decide; Not worth doing.
