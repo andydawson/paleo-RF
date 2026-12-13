@@ -52,3 +52,19 @@ places and must predict from what it learned about cover.
 - 10 December (Chris): the no-location model's ranges (lin_cover_noloc) set the buffer, because the chosen
   model's own ranges would be circular. Median 590 km or upper quartile 838 km: decided after the preparation
   step shows the training data each leaves (no model fits).
+- 10 December (Chris): Sol builds the buffered cross-validation, provided the work is well specified (Fable checked
+  the build specification against this design; its corrections were applied). Approved: the buffer distance is an
+  input of the prepare command, recorded in the prepared file, instead of a constant in the tool (about +2 lines),
+  so one verified version prepares at both 590 and 838 km.
+- 11 December (Chris): buffer distance 590 km, the median of the no-location model's ranges, after Fable judged it
+  defensible for the paper if the methods report what it leaves behind
+  (`2026-12-11_buffer_distance_review_fable.md`): the quartiles, 655 km with the two no-range series counted as
+  long, ranges by direction, December as the reason against 838 km, the distance fixed before any buffered fit,
+  and no claim of independence beyond it. The 838 km preparation is kept in reserve. Fits approved (2,160).
+- 11 December (Chris): approved two additions Fable suggested: a column giving each series' fitted correlation
+  left at the buffer distance (tools/check_cv_far_cells.R, about +5 lines with its test), and a no-fit
+  sensitivity check that re-scores the 590 km predictions on cells at least 838 km from training
+  (tools/cross_validate_buffered.R, a few lines). Both built after the fits start; neither changes the fits.
+- 11 December (Chris): the 838 km re-score keeps the ten-block minimum per direction-month, as the main scores and
+  the far-cell check of 3 December do; thin direction-months are dropped and counted. Reading it: these are subsets
+  of the 590 km fits, not an 838 km buffer.
