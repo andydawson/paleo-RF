@@ -144,6 +144,11 @@ check_whole = function(v, range) {
 # A setting that is TRUE or FALSE.
 check_flag = function(v) if (!is.logical(v) || length(v) != 1 || is.na(v)) 'must be TRUE or FALSE'
 
+check_source_run = function(v) {
+  if (!is.null(v) && (!is.character(v) || length(v) != 1 || is.na(v) || !nzchar(v) || !is.null(names(v))))
+    'must be NULL or one directory path'
+}
+
 CONFIG_SCHEMA = list(
   analysis = list(
     months = check_month_names,
@@ -166,6 +171,10 @@ CONFIG_SCHEMA = list(
       evaluation = check_draws,
       prediction = check_draws,
       seed       = check_seed),
+    prediction = list(
+      snow_weights  = function(v) check_choice(v, c('none', 'mod10cm', 'retrieval_share'), single = TRUE),
+      snow_free_run = check_source_run,
+      snowy_run     = check_source_run),
     coarse = list(
       ages = function(v) check_numbers(v, min_len = 2, increasing = TRUE, range = c(0, 100000)),
       slice_alias = check_slice_alias),
@@ -206,6 +215,7 @@ CONFIG_SCHEMA = list(
 # configuration's missing settings from here. Every new setting needs its line.
 HISTORICAL_SETTINGS = list(
   analysis = list(
+    prediction = list(snow_weights = 'none', snow_free_run = NULL, snowy_run = NULL),
     ice = list(fraction_source = 'dalton_ice')))   # script 7a read the old raster until commit b2ed943
 
 # Rules across keys. Called only once every key has passed its own check.

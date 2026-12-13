@@ -2295,3 +2295,14 @@ under `figures/`, and to keep the midpoint label on blend frames ("8,250 BP | bl
 those frames and wrote the 49-frame, 25.0-second GIF.
 
 **Limits.** A thin white vertical line crosses the ice panel near 95 W in some frames; its cause is not known.
+
+## Snow mixing (after the migration), 2026-12-12
+
+Script 6 combines saved snowy and snow-free albedo predictions using monthly snow weights, so modern-snow forcing can
+be compared with the all-days baseline. The MOD10CM table now uses the elevation cell centres and covers all 2,870
+hindcast cells. The verification specs check both weight sources and compare legacy point outputs byte for byte.
+[`2026-12-12_snow_mixing_code_reconciliation.md`](2026-12-12_snow_mixing_code_reconciliation.md)
+
+The MOD10CM weighting follows equation 3 of Barnes, C. A., and Roy, D. P. (2010), *Radiative forcing over the
+conterminous United States due to contemporary land cover land use change and sensitivity to snow and interannual
+albedo variability*, *Journal of Geophysical Research: Biogeosciences*, 115, G04033. [DOI 10.1029/2010JG001428](https://doi.org/10.1029/2010JG001428)

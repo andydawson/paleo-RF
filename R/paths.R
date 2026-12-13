@@ -50,6 +50,7 @@ PATH_CATALOGUE = data.frame(stringsAsFactors = FALSE, rbind(
   # tools/prepare_bluesky_albedo.R (committed); read by script 2 when config.R chooses it.
   c('albedo_modis_cells',       'data/albedo_modis_cells.csv',                                        'input',   NA),
   c('albedo_modis_provenance',  'data/albedo_modis_cells_provenance.txt',                             'input',   NA),
+  c('snow_mod10cm_cells',       'data/snow_mod10cm_cells.csv',                                       'input',   NA),
   c('boundaries_ll',            'data/map-data/geographic/pbs_ll.RDS',                                'input',   NA),
   c('glacier_shapes',           'data/map-data/ice/glacier_shapefiles_21-1k.RDS',                     'input',   NA),
   c('glacier_albedo',           'data/albedo_glacier_monthly.csv',                                    'input',   NA),

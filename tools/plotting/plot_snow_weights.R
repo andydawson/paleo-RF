@@ -23,6 +23,7 @@
 
 source('R/run_manifest.R')
 source('R/map_helpers.R')
+source('R/snow_mixing.R')
 run   = run_begin('plot_snow_weights')
 cfg   = run$cfg
 paths = run$paths
@@ -37,29 +38,8 @@ version = cfg$analysis$albedo$version
 cells = read_input(run, path_file(paths, 'albedo_modis_cells'), read.csv)
 retrieval = data.frame(x = cells$x, y = cells$y, month = cells$month,
                        value = cells[[paste0(version, '_share_snowy')]])
-xy = unique(cells[, c('x', 'y')])
-
-# --- MOD10CM: 0.05-degree granules to the 1-degree cells, then the mean over years ----------
-granules = read.csv(file.path(MOD10CM_DIR, 'manifest.csv'))
-# July 2001 has two granules over the same days; A2001184 is dropped and A2001182, the later
-# processed one (production 2020084 against 2020063), is used.
-granules = granules[!startsWith(granules$file, 'MOD10CM.A2001184.'), ]
-# The 1-degree cell edges lie on whole degrees, as do the 0.05-degree grid's, so cropping to
-# the cells' outer edges and aggregating by 20 puts each cell's 400 sub-cells in one block.
-edges = ext(min(xy$x) - 0.5, max(xy$x) + 0.5, min(xy$y) - 0.5, max(xy$y) + 0.5)
-cell_means = function(file) {
-  snow = crop(rast(file.path(MOD10CM_DIR, file), subds = 'Snow_Cover_Monthly_CMG'), edges)
-  snow[snow > 100] = NA
-  aggregate(snow, fact = 20, fun = 'mean', na.rm = TRUE)
-}
-per_granule = rast(lapply(granules$file, cell_means))
-cat('MOD10CM cell grid: extent', as.vector(ext(per_granule)), '| resolution', res(per_granule), '\n')
-by_year = data.frame(xy[rep(seq_len(nrow(xy)), nrow(granules)), ],
-                     month = rep(MONTHS[as.integer(substr(granules$start, 6, 7))], each = nrow(xy)),
-                     percent = as.vector(as.matrix(extract(per_granule, as.matrix(xy)))))
-mod10cm = by_year %>% group_by(x, y, month) %>%
-  summarise(value = if (all(is.na(percent))) NA_real_ else mean(percent, na.rm = TRUE) / 100, .groups = 'drop')
-mod10cm = left_join(retrieval[, c('x', 'y', 'month')], mod10cm, by = c('x', 'y', 'month'))
+mod10cm = left_join(retrieval[, c('x', 'y', 'month')], mod10cm_weights(MOD10CM_DIR, cells),
+                   by = c('x', 'y', 'month'))
 
 # --- maps --------------------------------------------------------------------------------
 window = cfg$presentation$map_windows$diagnostics
