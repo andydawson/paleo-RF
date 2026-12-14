@@ -489,3 +489,16 @@ part of the forcing, under either split rule: it changes only the ice part and t
    lets the evergreen and summergreen effects change with latitude; it was added after protocol 2's results were seen. If it
    is chosen, the hindcast applies its slope at past cells north or south of the cells it was fitted to in that month (more so
    in winter), and no score checks that. Should such cell-months be shown as they are, masked, or flagged?
+
+## 12. From the buffered cross-validation (13 December 2026)
+
+*Chris asked on 13 December to put these to you; records `2026-12-13_cv_model_choice_*` (Astra 6.3's advice, Fable's
+review, their reconciliation). Nothing is final: the model stays loc100_linear for now, and a full run with loc12_linear
+is under way to show which forcing results depend on the choice.*
+
+1. Which score should choose the main albedo model? Scored on held-out cells near training cells, the wide location term
+   (loc100_linear) is chosen; scored on held-out cells at least 590 km from any training cell (and again at 838 km), a
+   narrow one (loc12_linear) is chosen, with loc30_linear scoring best. The hindcast predicts at places the model was
+   fitted to (about 94% of the past cover outside today's range lies at fitted places), which favours the nearby score;
+   you favoured spatially separated testing. Neither score tests the cover slopes the forcing uses.
+2. Should the paper show the forcing under both models (for example the second in the supplement), or only the chosen one?
