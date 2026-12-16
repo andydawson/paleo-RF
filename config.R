@@ -94,7 +94,8 @@ list(
     # simulate() call gets its own seed derived from it (R/random.R).
     draws = list(evaluation = 100, prediction = 100, seed = "random"),
 
-    # Script 6 can mix saved predictions from two run folders using "mod10cm" or "retrieval_share".
+    # Script 6 can mix saved predictions from two run folders using "mod10cm" or "retrieval_share",
+    # or "all_snowy": weight 1 wherever "mod10cm" mixes, July and August snow-free (a fixed snow level).
     prediction = list(snow_weights = "none", snow_free_run = NULL, snowy_run = NULL),
 
     # The coarse time slices, years BP. Consecutive pairs bound the seven periods of

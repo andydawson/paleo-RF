@@ -2306,3 +2306,16 @@ hindcast cells. The verification specs check both weight sources and compare leg
 The MOD10CM weighting follows equation 3 of Barnes, C. A., and Roy, D. P. (2010), *Radiative forcing over the
 conterminous United States due to contemporary land cover land use change and sensitivity to snow and interannual
 albedo variability*, *Journal of Geophysical Research: Biogeosciences*, 115, G04033. [DOI 10.1029/2010JG001428](https://doi.org/10.1029/2010JG001428)
+
+## A fully snowy level for the snow mixing (after the migration), 2026-12-16, verification pending
+
+To test how the forcing depends on the assumed snow, script 6 can now mix with a fixed, fully snowy level:
+`analysis$prediction$snow_weights = "all_snowy"`. Every cell-month that the MOD10CM mixing uses takes the snowy
+prediction (weight 1), at every age; July and August stay snow-free, and cell-months the MOD10CM mixing drops are
+still dropped (Chris, 13 and 16 December). A level a common share k of the way from today's snow to this one has, on
+the same cells and months, the mean forcing (1 - k) x today's + k x fully snowy; spreads and quantiles do not blend.
+Weight 1 applies across the whole domain, so the level extrapolates the snowy model wherever it had no snowy data
+nearby (for example none of 247 cells at 27-35°N in June or September; in the northeast few or none in May, June,
+September and October). The level moves the ice part of the forcing more than the vegetation part: land newly exposed
+from the ice takes the level's albedo.
+[`2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md`](2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md)

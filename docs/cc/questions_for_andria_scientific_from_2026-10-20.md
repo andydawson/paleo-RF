@@ -502,3 +502,12 @@ is under way to show which forcing results depend on the choice.*
    fitted to (about 94% of the past cover outside today's range lies at fitted places), which favours the nearby score;
    you favoured spatially separated testing. Neither score tests the cover slopes the forcing uses.
 2. Should the paper show the forcing under both models (for example the second in the supplement), or only the chosen one?
+
+## 13. From the fixed snow levels (16 December 2026)
+
+*Records `2026-12-13_fixed_snow_levels_*`, `2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md`,
+`2026-12-16_all_snowy_code_review_*`.*
+
+1. The snowier levels (a share of the way from today's snow to fully snowy, the same everywhere) put snow where the
+   snowy model had no snowy data nearby, for example across the south in June and September. Should those levels be
+   quoted for the whole domain, or only for the months and places where snow occurs today?
