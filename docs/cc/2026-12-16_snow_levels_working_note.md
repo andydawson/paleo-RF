@@ -123,8 +123,8 @@ in each month and latitude band. Where it is low, the snowy model is extrapolate
 September 0, October 6, November 42 with snowy albedo.
 
 So the fully snowy level rests on extrapolation south of 55°N in May, June and September, and south of 35°N
-in every month. The 4–6 ka rise from today to fully snowy comes mostly from June and November–December, and
-the 8–10 ka fall mostly from April–June and September: months with weak support at mid-latitudes.
+in every month. The 4–6 ka rise from today to fully snowy comes mostly from May–June and November–December (0.0039 of 0.0061), and
+the 8–10 ka fall mostly from April–June and September (0.0330 of 0.0442): months with weak support at mid-latitudes.
 
 ## Open
 
