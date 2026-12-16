@@ -96,9 +96,9 @@ Results are not methods; those noted while drafting are in the last section, eac
   - Both were run as separate full pipelines with model 8 before the cross-validation: run 2 (snow-free, all months) and run 7 (snowy, every month but July and August, which have 470 and 360 snowy cells against the largest registered model's 748 coefficients, so the row check stops them). Source: `docs/cc/2026-11-01_refit_runs_log.md:17-24, 214-230`. **[open]** Whether that stop is still wanted: with `loc100_linear` those months have enough rows for the prediction fit.
   - The headline calibration remains all-days.
 - Agreed on 27 November: snow is **not** a covariate in the albedo model, because the data are not good enough to support it (handover `:67-68`).
-- **Snow mixing.** Script 6 mixes the saved predictions draw by draw as `w × snowy + (1 − w) × snow-free`, using either the cell's monthly MOD10CM snow-cover fraction averaged over 2000–2009 or its monthly share of snowy albedo retrievals. July and August use the snow-free predictions alone, and in other months a missing MOD10CM fraction with a night flag gives `w = 1` while all other missing weights cause the cell-month to be dropped (`scripts/6_prediction_model.R:26-37,54-57`, `R/snow_mixing.R:34-54`). [Barnes and Roy (2010), eq. 3, for the snow-fraction weighting](https://doi.org/10.1029/2010JG001428)
-  - A fully snowy level (`snow_weights = "all_snowy"`) sets `w = 1` in every cell-month that the MOD10CM mixing keeps, constant over age, with July and August still snow-free (`scripts/6_prediction_model.R:31-34`).
-  - It is an extrapolation in months where the snowy calibration had few snowy cells (October and November, and May, June and September in the northeast), where it applies the snowy model to cells it was not fitted on.
+- **Snow mixing.** Script 6 mixes the saved predictions draw by draw as `w × snowy + (1 − w) × snow-free`, using either the cell's monthly MOD10CM snow-cover fraction averaged over 2000–2009 or its monthly share of snowy albedo retrievals. July and August use the snow-free predictions alone, and in other months a missing MOD10CM fraction with a night flag gives `w = 1` while all other missing weights cause the cell-month to be dropped (`scripts/6_prediction_model.R:26-36,53-56`, `R/snow_mixing.R:34-54`). [Barnes and Roy (2010), eq. 3, for the snow-fraction weighting](https://doi.org/10.1029/2010JG001428)
+  - A fully snowy level (`snow_weights = "all_snowy"`) sets `w = 1` in every cell-month that the MOD10CM mixing keeps, constant over age, with July and August still snow-free (`scripts/6_prediction_model.R:31-33`).
+  - Where the snowy calibration had no snowy cells nearby it is an extrapolation: in the northeast it had snowy cells in 7 of 83 in May, 0 in June and September, 6 in October and 42 in November (`data/albedo_modis_cells.csv`).
 - **[open]** A snow-free winter retrieval under a dense conifer canopy may hide snow on the ground. This would bias the snow-free contrast between evergreen cover and open land. Source: `questions_for_andria_scientific_from_2026-10-20.md:242-247`.
 - **[open]** Twelve independent monthly models (`questions_for_andria_scientific.md:602`); the location term's meaning, possibly a proxy for climate and chiefly snow (handover `:86-87, 92-94`).
 
@@ -108,14 +108,14 @@ Results are not methods; those noted while drafting are in the last section, eac
 
 - **In space:** the land-cover input was spatially interpolated upstream (Dawson et al. 2025). Tools in this repository aggregate three inputs to the 1 degree cells (MODIS albedo, elevation, NADI-1 ice fractions). The pipeline matches the prepared tables by cell centre and extracts ice fractions and kernels at cell locations. Sources: `README.md` item 1; `R/preparation.R:107-110`; `scripts/7a_alb_diff_full.R:64-84`; `scripts/8_radiative.R:64-91`.
 - **In time:** albedo is hindcast at each slice and differenced between consecutive slices. The supplied old ice raster was interpolated to the time slices upstream by an undocumented procedure **[open]**. The readvance rule replaces a slice's ice fraction by the mean of its two neighbours (section 4). NADI-1 snapshots are matched by age, and its 1 ka ice is carried to 500, 200 and 50 BP (`tools/build_nadi1_fractions.R:27-29`).
-- **Hindcast:** each month's selected model predicts albedo for every cell and slice, the modern 50 BP slice included, from that slice's cover fractions, holding each cell's location and modern elevation. Source: `scripts/6_prediction_model.R:34-58`.
+- **Hindcast:** each month's selected model predicts albedo for every cell and slice, the modern 50 BP slice included, from that slice's cover fractions, holding each cell's location and modern elevation. Source: `scripts/6_prediction_model.R:35-59`.
 
 ---
 
 ## 4. Slice differences
 
 - **Pairs:** consecutive configured slices (25 slices, 24 pairs). Every albedo change is **younger minus older**. Sources: `config.R:33`; `scripts/7a_alb_diff_full.R:170-199`; `R/differences.R:13-15`.
-- **Vegetation albedo used:** the mean of the simulated draws for each cell, slice and month (`alb_mean` of the prediction summary), not the deterministic fitted mean. Sources: `scripts/6_prediction_model.R:72-79`; `scripts/7a_alb_diff_full.R:36, 124`.
+- **Vegetation albedo used:** the mean of the simulated draws for each cell, slice and month (`alb_mean` of the prediction summary), not the deterministic fitted mean. Sources: `scripts/6_prediction_model.R:73-80`; `scripts/7a_alb_diff_full.R:36, 124`.
 - **Domain:** cells west of 170 W are dropped before differencing. Cells with no ice fraction are dropped. Source: `scripts/7a_alb_diff_full.R:86-89` (`config.R:115`).
 - **Readvance rule:** where a cell's ice fraction is larger at a slice than at the next older slice, that slice's fraction is replaced by the mean of the fractions at the slices on either side, all in one pass from the original values; readvances need not disappear. Source: `R/differences.R:47-53`.
   - With the old raster this gives 186 readvancing pairs before the averaging and 228 after, 75 of them created by it. Changelog `:2005-2006`.
@@ -214,7 +214,7 @@ Results are not methods; those noted while drafting are in the last section, eac
 
 ## 7. Uncertainty
 
-- **Albedo draws.** The 100 draws per cell, slice and month from `gratia::simulate()` represent residual scatter from the fitted beta distribution at fixed coefficients. The summaries give the mean, standard deviation, and 2.5%, 50% and 97.5% quantiles. The mixed spread depends on how the two runs' paired draws co-vary and captures only part of the uncertainty (`config.R:88-95`, `scripts/6_prediction_model.R:66-90`, `questions_for_andria_scientific.md:74-104`).
+- **Albedo draws.** The 100 draws per cell, slice and month from `gratia::simulate()` represent residual scatter from the fitted beta distribution at fixed coefficients. The summaries give the mean, standard deviation, and 2.5%, 50% and 97.5% quantiles. The mixed spread depends on how the two runs' paired draws co-vary and captures only part of the uncertainty (`config.R:88-95`, `scripts/6_prediction_model.R:67-91`, `questions_for_andria_scientific.md:74-104`).
 - **Seeds:** each month and call gets its own seed derived from a base seed. The default `"random"` base is recorded in each run manifest; the cross-validation, refit and full runs used 1549466984. Finite simulated means make the forcing seed-dependent; its period-level Monte Carlo variation has not been quantified. Sources: `R/random.R:1-30`; `config.R:91-95`.
 - **Not propagated:**
   - land-cover posterior spread, since only the mean of 200 draws is used;

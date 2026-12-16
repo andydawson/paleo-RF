@@ -2312,6 +2312,8 @@ albedo variability*, *Journal of Geophysical Research: Biogeosciences*, 115, G04
 To test how the forcing depends on the assumed snow, script 6 can now mix with a fixed, fully snowy level:
 `analysis$prediction$snow_weights = "all_snowy"`. Every cell-month that the MOD10CM mixing uses takes the snowy
 prediction (weight 1), at every age; July and August stay snow-free, and cell-months the MOD10CM mixing drops are
-still dropped (Chris, 13 and 16 December). Levels between today's snow and this one are blends of finished runs, not
-new settings. In months where the snowy calibration had few snowy cells the level is an extrapolation.
+still dropped (Chris, 13 and 16 December). A level a common share k of the way from today's snow to this one has, on
+the same cells and months, the mean forcing (1 - k) x today's + k x fully snowy; spreads and quantiles do not blend.
+Where the snowy calibration had few or no snowy cells nearby (in the northeast May, June, September, October) the level
+is an extrapolation.
 [`2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md`](2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md)

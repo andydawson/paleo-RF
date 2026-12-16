@@ -30,7 +30,6 @@ if (mix_snow) {
   retrieval_column = NULL
   if (prediction$snow_weights %in% c('mod10cm', 'all_snowy')) {
     weights = read_input(run, path_file(paths, 'snow_mod10cm_cells'), read.csv)
-    # A fixed fully snowy level; the night rule fills the rest, so it drops the cell-months that mod10cm drops.
     if (prediction$snow_weights == 'all_snowy') weights$value[!is.na(weights$value)] = 1
   } else {
     weights = read_input(run, path_file(paths, 'albedo_modis_cells'), read.csv)
