@@ -2307,7 +2307,7 @@ The MOD10CM weighting follows equation 3 of Barnes, C. A., and Roy, D. P. (2010)
 conterminous United States due to contemporary land cover land use change and sensitivity to snow and interannual
 albedo variability*, *Journal of Geophysical Research: Biogeosciences*, 115, G04033. [DOI 10.1029/2010JG001428](https://doi.org/10.1029/2010JG001428)
 
-## A fully snowy level for the snow mixing (after the migration), 2026-12-16, verification pending
+## A fully snowy level for the snow mixing (after the migration), merged 2026-12-16 (a79288d)
 
 To test how the forcing depends on the assumed snow, script 6 can now mix with a fixed, fully snowy level:
 `analysis$prediction$snow_weights = "all_snowy"`. Every cell-month that the MOD10CM mixing uses takes the snowy
@@ -2319,3 +2319,10 @@ nearby (for example none of 247 cells at 27-35°N in June or September; in the n
 September and October). The level moves the ice part of the forcing more than the vegetation part: land newly exposed
 from the ice takes the level's albedo.
 [`2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md`](2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md)
+
+Verified PASS at 0072f5b: the legacy configuration reproduces the seed-1 anchors byte for byte, and the fully snowy
+run equals the snowy run in ten months and the snow-free run in July and August, row by row, with today's mix equal to
+(1 - w) x snow-free + w x fully snowy in every forcing row
+([`2026-12-16_all-snowy_report.md`](verification/2026-12-16_all-snowy_report.md),
+[`2026-12-16_all-snowy-legacy_report.md`](verification/2026-12-16_all-snowy-legacy_report.md)). First results:
+[`2026-12-16_snow_levels_working_note.md`](2026-12-16_snow_levels_working_note.md) (a working note; the method is not final).
