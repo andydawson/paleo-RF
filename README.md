@@ -121,7 +121,7 @@ What each script reads and writes:
 | `9_forcing_barplot.R` | `output/forcing/RF_holocene_all_cases.RDS`<br>`data/alb_interp_preds_diffs_bluesky.RDS`<br>`data/ipcc-ar6/*.csv` | `output/forcing/forcing_by_period*.csv`<br>`modern_ipcc_ar6_erf.csv`<br>figures |
 | `10_forcing_breakdown.R` | `output/forcing/RF_holocene_all_cases.RDS`<br>`output/forcing/forcing_by_period.csv` | `output/forcing/forcing_by_month_latitude.csv`<br>`figures/forcing_by_month_latitude.pdf` |
 
-Under `analysis$prediction`, `snow_weights` selects `none` (ordinary prediction), `mod10cm` or `retrieval_share`. For mixing, `snow_free_run` and `snowy_run` name the source run folders.
+Under `analysis$prediction`, `snow_weights` selects `none` (ordinary prediction), `mod10cm`, `retrieval_share` or `all_snowy` (weight 1 wherever `mod10cm` mixes; a fixed fully snowy level). For mixing, `snow_free_run` and `snowy_run` name the source run folders.
 
 The cross-validation that chooses the calibration model is a tool, not a pipeline script.
 Protocol 2 is [the approved 6 November protocol](docs/cc/2026-11-06_cv_protocol_v2.md);

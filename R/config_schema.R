@@ -172,7 +172,7 @@ CONFIG_SCHEMA = list(
       prediction = check_draws,
       seed       = check_seed),
     prediction = list(
-      snow_weights  = function(v) check_choice(v, c('none', 'mod10cm', 'retrieval_share'), single = TRUE),
+      snow_weights  = function(v) check_choice(v, c('none', 'mod10cm', 'retrieval_share', 'all_snowy'), single = TRUE),
       snow_free_run = check_source_run,
       snowy_run     = check_source_run),
     coarse = list(
