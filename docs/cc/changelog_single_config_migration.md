@@ -2314,6 +2314,8 @@ To test how the forcing depends on the assumed snow, script 6 can now mix with a
 prediction (weight 1), at every age; July and August stay snow-free, and cell-months the MOD10CM mixing drops are
 still dropped (Chris, 13 and 16 December). A level a common share k of the way from today's snow to this one has, on
 the same cells and months, the mean forcing (1 - k) x today's + k x fully snowy; spreads and quantiles do not blend.
-Where the snowy calibration had few or no snowy cells nearby (in the northeast May, June, September, October) the level
-is an extrapolation.
+Weight 1 applies across the whole domain, so the level extrapolates the snowy model wherever it had no snowy data
+nearby (for example none of 247 cells at 27-35°N in June or September; in the northeast few or none in May, June,
+September and October). The level moves the ice part of the forcing more than the vegetation part: land newly exposed
+from the ice takes the level's albedo.
 [`2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md`](2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md)

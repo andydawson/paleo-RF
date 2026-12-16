@@ -98,7 +98,8 @@ Results are not methods; those noted while drafting are in the last section, eac
 - Agreed on 27 November: snow is **not** a covariate in the albedo model, because the data are not good enough to support it (handover `:67-68`).
 - **Snow mixing.** Script 6 mixes the saved predictions draw by draw as `w × snowy + (1 − w) × snow-free`, using either the cell's monthly MOD10CM snow-cover fraction averaged over 2000–2009 or its monthly share of snowy albedo retrievals. July and August use the snow-free predictions alone, and in other months a missing MOD10CM fraction with a night flag gives `w = 1` while all other missing weights cause the cell-month to be dropped (`scripts/6_prediction_model.R:26-36,53-56`, `R/snow_mixing.R:34-54`). [Barnes and Roy (2010), eq. 3, for the snow-fraction weighting](https://doi.org/10.1029/2010JG001428)
   - A fully snowy level (`snow_weights = "all_snowy"`) sets `w = 1` in every cell-month that the MOD10CM mixing keeps, constant over age, with July and August still snow-free (`scripts/6_prediction_model.R:31-33`).
-  - Where the snowy calibration had no snowy cells nearby it is an extrapolation: in the northeast it had snowy cells in 7 of 83 in May, 0 in June and September, 6 in October and 42 in November (`data/albedo_modis_cells.csv`).
+  - Weight 1 applies across the whole domain, so the level extrapolates the snowy model wherever it had no snowy data nearby: none of the 247 cells at 27-35°N has a snowy albedo in June or September (48 in January); in the northeast, 7 of 83 cells in May, 0 in June and September, 6 in October and 42 in November (`data/albedo_modis_cells.csv`).
+  - The snow level moves the ice part of the forcing more than the vegetation part, because land newly exposed from the ice takes the level's albedo (`R/differences.R:145`): at 8-10 ka (HadGEM3, global equivalent) going from snow-free to today's snow changes the ice part by −0.073 W/m² and the vegetation part by +0.004.
 - **[open]** A snow-free winter retrieval under a dense conifer canopy may hide snow on the ground. This would bias the snow-free contrast between evergreen cover and open land. Source: `questions_for_andria_scientific_from_2026-10-20.md:242-247`.
 - **[open]** Twelve independent monthly models (`questions_for_andria_scientific.md:602`); the location term's meaning, possibly a proxy for climate and chiefly snow (handover `:86-87, 92-94`).
 
@@ -108,14 +109,14 @@ Results are not methods; those noted while drafting are in the last section, eac
 
 - **In space:** the land-cover input was spatially interpolated upstream (Dawson et al. 2025). Tools in this repository aggregate three inputs to the 1 degree cells (MODIS albedo, elevation, NADI-1 ice fractions). The pipeline matches the prepared tables by cell centre and extracts ice fractions and kernels at cell locations. Sources: `README.md` item 1; `R/preparation.R:107-110`; `scripts/7a_alb_diff_full.R:64-84`; `scripts/8_radiative.R:64-91`.
 - **In time:** albedo is hindcast at each slice and differenced between consecutive slices. The supplied old ice raster was interpolated to the time slices upstream by an undocumented procedure **[open]**. The readvance rule replaces a slice's ice fraction by the mean of its two neighbours (section 4). NADI-1 snapshots are matched by age, and its 1 ka ice is carried to 500, 200 and 50 BP (`tools/build_nadi1_fractions.R:27-29`).
-- **Hindcast:** each month's selected model predicts albedo for every cell and slice, the modern 50 BP slice included, from that slice's cover fractions, holding each cell's location and modern elevation. Source: `scripts/6_prediction_model.R:35-59`.
+- **Hindcast:** each month's selected model predicts albedo for every cell and slice, the modern 50 BP slice included, from that slice's cover fractions, holding each cell's location and modern elevation. Source: `scripts/6_prediction_model.R:44-46,60-64`.
 
 ---
 
 ## 4. Slice differences
 
 - **Pairs:** consecutive configured slices (25 slices, 24 pairs). Every albedo change is **younger minus older**. Sources: `config.R:33`; `scripts/7a_alb_diff_full.R:170-199`; `R/differences.R:13-15`.
-- **Vegetation albedo used:** the mean of the simulated draws for each cell, slice and month (`alb_mean` of the prediction summary), not the deterministic fitted mean. Sources: `scripts/6_prediction_model.R:73-80`; `scripts/7a_alb_diff_full.R:36, 124`.
+- **Vegetation albedo used:** the mean of the simulated draws for each cell, slice and month (`alb_mean` of the prediction summary), not the deterministic fitted mean. Sources: `scripts/6_prediction_model.R:84-94`; `scripts/7a_alb_diff_full.R:36, 124`.
 - **Domain:** cells west of 170 W are dropped before differencing. Cells with no ice fraction are dropped. Source: `scripts/7a_alb_diff_full.R:86-89` (`config.R:115`).
 - **Readvance rule:** where a cell's ice fraction is larger at a slice than at the next older slice, that slice's fraction is replaced by the mean of the fractions at the slices on either side, all in one pass from the original values; readvances need not disappear. Source: `R/differences.R:47-53`.
   - With the old raster this gives 186 readvancing pairs before the averaging and 228 after, 75 of them created by it. Changelog `:2005-2006`.

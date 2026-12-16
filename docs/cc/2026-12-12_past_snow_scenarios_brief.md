@@ -62,6 +62,9 @@ Records: Astra's design, Fable's review (`2026-12-12_past_snow_scenarios_review_
   through the existing rule), about +6/-3 in `scripts/6_prediction_model.R`, `R/config_schema.R`, `config.R`,
   `tests/test_config.R` (mechanism as Fable stated it on 13 December). Held until the fixed-levels design, which may
   cover it.
+- **16 December (Chris):** `'all_snowy'` drops the cell-months that today's MOD10CM mix drops (26 November cell-months
+  at 78.5°N with no value and no night code), so it covers the same cell-months; built with Opus; second review on Opus
+  because the Fable limit was reached; the test line refusing `'snowy'` deleted.
 - **TraCE:** one snow-fraction file to be inspected (approved); see the session's report.
 
 ## Design round 2: fixed snow levels (Astra 6.3)

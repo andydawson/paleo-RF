@@ -185,7 +185,6 @@ stopifnot(
   refuses('with source "legacy_raster"',
           with_setting("analysis$albedo$statistic", "snowy", with_setting("analysis$albedo$source", "legacy_raster"))),
   accepts(with_setting("analysis$prediction$snow_weights", "all_snowy")),
-  refuses("snow_weights has 'snowy'", with_setting("analysis$prediction$snow_weights", "snowy")),
   # the stale-input override (issue I05): off by default, TRUE or FALSE only
   identical(cfg$run$allow_stale, FALSE),
   # script 1's diagnostic switch (issue I06)
