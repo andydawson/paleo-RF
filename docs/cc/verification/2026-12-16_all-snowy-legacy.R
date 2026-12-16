@@ -5,7 +5,7 @@ inputs = c('data/calibration_modern_lct_interp_bluesky.RDS', 'data/lct_paleo_rev
            file.path('output/calibration', fits[!grepl('_selected_', fits)]))
 list(
   name     = 'all-snowy-legacy',
-  commit   = 'COMMIT',
+  commit   = '0072f5b07f0192a62d0a32490d9ea06d53f6546f',
   config   = 'configs/legacy_config.R',
   settings = list(analysis = list(prediction = list(snow_weights = 'none'))),
   copy     = lapply(inputs, function(p) c(file.path(legacy, p), p)),
