@@ -46,3 +46,32 @@ planted. Astra: that test was not run with loc12, so it shows nothing either way
 - The loc12_linear full run (spec `verification/2026-12-14_loc12-full.R`, approved 13 December) and its comparison with
   full-run-dalton: which forcing results by period and region, and over the hemlock decline, survive either choice.
 - Andria's questions: scientific question file, section 12.
+
+## The loc12_linear run against loc100_linear (16 December 2026)
+
+Full run with loc12_linear, otherwise as full-run-dalton (report `verification/2026-12-15_loc12-full_report.md`, PASS;
+script 4 1,269 min). Comparison by `tools/compare_cv_hindcasts.R` in
+`paleo-RF-verify/8c6a993/.rundirs/loc12-full/comparison/` (`forcing_by_period.csv`, `northeast_by_month.csv`).
+Annual means, W/m², vegetation part unless stated; loc100 → loc12.
+
+Study area:
+
+| Period | HadGEM3 | CAM5 | CACK | HadGEM3 total (with ice) |
+|---|---|---|---|---|
+| 0.05-0.5 ka | −0.136 → −0.391 | −0.133 → −0.381 | −0.116 → −0.343 | −0.136 → −0.391 |
+| 0.5-2 ka | −0.090 → −0.363 | −0.104 → −0.424 | −0.090 → −0.370 | −0.087 → −0.356 |
+| 2-4 ka | +0.053 → −0.004 | +0.008 → −0.196 | +0.021 → −0.114 | +0.062 → +0.008 |
+| 4-6 ka | +0.109 → +0.149 | +0.113 → +0.119 | +0.104 → +0.106 | +0.201 → +0.253 |
+| 6-8 ka | +0.075 → +0.228 | +0.114 → +0.330 | +0.079 → +0.235 | +1.537 → +1.792 |
+| 8-10 ka | −0.046 → −0.208 | +0.007 → −0.033 | −0.009 → −0.099 | +4.949 → +4.860 |
+| 10-11.5 ka | −0.030 → +0.310 | +0.046 → +0.581 | −0.006 → +0.384 | +2.874 → +3.139 |
+
+Northeast, hemlock decline (4.5-6 ka): HadGEM3 −0.833 → −1.190; CAM5 −0.665 → −1.059; CACK −0.618 → −0.892. Same
+sign (cooling) under both models and all kernels; stronger with loc12. By month the 6 → 4.5 ka albedo change agrees in
+June to October (brightening) and differs in winter and spring: January −0.039 → +0.048, December −0.041 → +0.015,
+March +0.031 → −0.000, April −0.003 → −0.026, May +0.003 → −0.007.
+
+Reading (mine, not reviewed): totals, which the ice dominates from 6 ka back, barely depend on the choice. The vegetation
+part does: under loc12 it is about three to four times larger in the last 2,000 years, changes sign in 2-4 ka (all
+kernels) and 10-11.5 ka (HadGEM3, CACK), and keeps its sign in 4-6 and 6-8 ka and over the hemlock decline. The winter
+northeast months, where the location term and snow matter most, carry the disagreement.
