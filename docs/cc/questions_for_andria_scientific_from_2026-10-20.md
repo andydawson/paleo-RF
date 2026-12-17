@@ -511,3 +511,31 @@ is under way to show which forcing results depend on the choice.*
 1. The snowier levels (a share of the way from today's snow to fully snowy, the same everywhere) put snow where the
    snowy model had no snowy data nearby, for example across the south in June and September. Should those levels be
    quoted for the whole domain, or only for the months and places where snow occurs today?
+
+## 14. From the methods and results skeletons in the shared manuscript (17 December 2026)
+
+*Skeletons drafted with the paper-argument skill, reviewed by Astra 6.3 and Fable with one reconciliation each, and typed
+into the shared manuscript document (paleo_RF_manuscript_v1) under Methods, Results and Supporting Information. The full
+questions, with options and what the current runs do meanwhile, are the two numbered lists in that document: "Decisions
+to make" (20, end of Methods) and "Results: decisions to make" (13). They supersede nothing above; where they repeat a
+question above, the answer to either settles both.*
+
+The main ones, in short:
+
+1. Which result leads the paper: the vegetation forcing with the total beside it, or the total with vegetation as a part?
+2. Which validation design guides the main estimate (nearby: location term with 100 basis functions; buffered: 12), and
+   which models count when the paper says a result holds across models (the original model reverses the 4–6 ka and
+   hemlock-decline signs)?
+3. Which snow treatment gives the main estimate (all-days or the modern snow mix)?
+4. Ice: which reconstruction, the young-slice and readvance conventions, the attribution rule, and the source of the 21
+   ice outlines.
+5. Time comparison: changes over the seven periods, rates, or change from a reference slice (the youngest slice
+   includes the land clearance; 500 BP is before it)?
+6. Are the regional cases results, diagnostic comparisons, or both? They came from a search that used the modelled
+   forcing, and the model was revised after the hemlock result.
+7. Uncertainty: is a forcing interval needed (Andria asked on 12 November for land-cover and model uncertainty), and
+   should the forcing use the fitted mean albedo instead of the mean of 100 random draws? (Chris, 17 December: ask
+   Andria first; nothing built.)
+8. Class names and what the cover fractions are fractions of (the published names are evergreen trees and shrubs,
+   summergreen trees and shrubs, open vegetation/land).
+9. Target journal, which sets the figure and table allowance.
