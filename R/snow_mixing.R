@@ -23,7 +23,7 @@ mod10cm_weights = function(directory, cells) {
     night = any(night, na.rm = TRUE), .groups = 'drop')
 }
 
-mix_snow_predictions = function(snow_free_run, snowy_run, weights, month, retrieval_column = NULL) {
+mix_snow_predictions = function(snow_free_run, snowy_run, weights, month, retrieval_column = NULL, snow_scale = 1) {
   read_month = function(directory) {
     files = lapply(c('prediction_point_month', 'prediction_samples_month'), function(id) {
       path = file.path(directory, path_file(list(tag = ALBEDO_TAG), id, month = month))
@@ -37,6 +37,8 @@ mix_snow_predictions = function(snow_free_run, snowy_run, weights, month, retrie
 
   if (is.null(retrieval_column)) {
     cells = weights[weights$month == month, ]
+    # A snow level other than today's (issue #32); scaled before the night fill, so polar night stays at 1.
+    cells$value = pmin(1, snow_scale * cells$value)
     cells$value[is.na(cells$value) & cells$night %in% TRUE] = 1
   } else {
     cells = unique(weights[c('x', 'y')])

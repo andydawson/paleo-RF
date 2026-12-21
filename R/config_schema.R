@@ -174,7 +174,8 @@ CONFIG_SCHEMA = list(
     prediction = list(
       snow_weights  = function(v) check_choice(v, c('none', 'mod10cm', 'retrieval_share', 'all_snowy'), single = TRUE),
       snow_free_run = check_source_run,
-      snowy_run     = check_source_run),
+      snowy_run     = check_source_run,
+      snow_scale    = function(v) if (is.null(err <- check_numbers(v, len = 1)) && v <= 0) 'must be above 0' else err),
     coarse = list(
       ages = function(v) check_numbers(v, min_len = 2, increasing = TRUE, range = c(0, 100000)),
       slice_alias = check_slice_alias),
@@ -215,7 +216,7 @@ CONFIG_SCHEMA = list(
 # configuration's missing settings from here. Every new setting needs its line.
 HISTORICAL_SETTINGS = list(
   analysis = list(
-    prediction = list(snow_weights = 'none', snow_free_run = NULL, snowy_run = NULL),
+    prediction = list(snow_weights = 'none', snow_free_run = NULL, snowy_run = NULL, snow_scale = 1),
     ice = list(fraction_source = 'dalton_ice')))   # script 7a read the old raster until commit b2ed943
 
 # Rules across keys. Called only once every key has passed its own check.
@@ -223,6 +224,9 @@ config_combination_errors = function(cfg) {
   errs = character()
   # Script 9's slide-layout figure and its variant-sensitivity table use HadGEM3.
   a = cfg$analysis
+  # Only the MODIS weights have a snow level to scale; elsewhere the setting would be silently ignored.
+  if (a$prediction$snow_scale != 1 && a$prediction$snow_weights != 'mod10cm')
+    errs = c(errs, 'analysis$prediction$snow_scale must be 1 unless snow_weights is "mod10cm"')
   if (a$domain$lat_min >= a$domain$lat_max)
     errs = c(errs, 'analysis$domain$lat_min must be below lat_max')
   if (a$domain$lon_min >= a$domain$lon_max_coarse)

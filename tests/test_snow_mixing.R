@@ -24,7 +24,7 @@ save_month = function(paths, month, points, draws) {
 for (month in c('jan', 'jul', 'aug')) save_month(free, month, free_points, free_draws)
 save_month(snowy, 'jan', snowy_points, snowy_draws)
 weights = data.frame(x = 1:4, y = 50, month = 'jan', value = c(.25, .5, NA, NA), night = c(FALSE, TRUE, TRUE, FALSE))
-mix = function(w = weights, m = 'jan') mix_snow_predictions(free$root, snowy$root, w, m)
+mix = function(w = weights, m = 'jan', ...) mix_snow_predictions(free$root, snowy$root, w, m, ...)
 equal = function(a, b) isTRUE(all.equal(a, b))
 for (month in c('jul', 'aug')) {
   summer = mix(NULL, month)
@@ -43,6 +43,8 @@ stopifnot(equal(result$points$alb_mean, expected), equal(rowMeans(mixed_draws), 
 # The first cell-slice mixes to .310, .300 and .365 in draw order.
 stopifnot(equal(sd(mixed_draws[1, ]), .035),
           equal(quantile(mixed_draws[1, ], c(.025, .5, .975), names = FALSE), c(.3005, .31, .36225)))
+# Scaling by 3 caps the 0.5 weight at 1, keeps the night cell at 1 and still drops the missing one.
+stopifnot(identical(mix(snow_scale = 3), mix(transform(weights, value = c(.75, 1, 1, NA)))))
 save_month(snowy, 'jan', snowy_points, snowy_draws[rev(seq_len(nrow(snowy_draws))), ])
 stopifnot(grepl('prediction rows differ', tryCatch({ mix(); '' }, error = conditionMessage)))
 
