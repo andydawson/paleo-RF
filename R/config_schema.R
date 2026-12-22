@@ -224,9 +224,6 @@ config_combination_errors = function(cfg) {
   errs = character()
   # Script 9's slide-layout figure and its variant-sensitivity table use HadGEM3.
   a = cfg$analysis
-  # Only the MODIS weights have a snow level to scale; elsewhere the setting would be silently ignored.
-  if (a$prediction$snow_scale != 1 && a$prediction$snow_weights != 'mod10cm')
-    errs = c(errs, 'analysis$prediction$snow_scale must be 1 unless snow_weights is "mod10cm"')
   if (a$domain$lat_min >= a$domain$lat_max)
     errs = c(errs, 'analysis$domain$lat_min must be below lat_max')
   if (a$domain$lon_min >= a$domain$lon_max_coarse)

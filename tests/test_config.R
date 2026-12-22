@@ -185,12 +185,11 @@ stopifnot(
   refuses('with source "legacy_raster"',
           with_setting("analysis$albedo$statistic", "snowy", with_setting("analysis$albedo$source", "legacy_raster"))),
   accepts(with_setting("analysis$prediction$snow_weights", "all_snowy")),
-  # the snow level (issue #32): a positive number, other than 1 only with the MODIS weights
+  # the snow level (issue #32): a positive number
   accepts(with_setting("analysis$prediction$snow_scale", 0.75, with_setting("analysis$prediction$snow_weights", "mod10cm"))),
   accepts(with_setting("analysis$prediction$snow_scale", 1.25, with_setting("analysis$prediction$snow_weights", "mod10cm"))),
   refuses("snow_scale must be above 0", with_setting("analysis$prediction$snow_scale", 0)),
   refuses("snow_scale must be finite numbers", with_setting("analysis$prediction$snow_scale", "high")),
-  refuses('snow_scale must be 1 unless snow_weights is "mod10cm"', with_setting("analysis$prediction$snow_scale", 1.25)),
   # the stale-input override (issue I05): off by default, TRUE or FALSE only
   identical(cfg$run$allow_stale, FALSE),
   # script 1's diagnostic switch (issue I06)

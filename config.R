@@ -97,7 +97,8 @@ list(
     # Script 6 can mix saved predictions from two run folders using "mod10cm" or "retrieval_share",
     # or "all_snowy": weight 1 wherever "mod10cm" mixes, July and August snow-free (a fixed snow level).
     # snow_scale multiplies each "mod10cm" weight, capped at 1 (e.g. 0.75 or 1.25 for less or more
-    # snow than today); polar night stays at 1. Leave it at 1 with the other snow_weights.
+    # snow than today); polar night stays at 1. Used with "mod10cm"; leave it at 1 otherwise
+    # (below 1 it would also lower "all_snowy"'s weights; "retrieval_share" ignores it).
     prediction = list(snow_weights = "none", snow_free_run = NULL, snowy_run = NULL, snow_scale = 1),
 
     # The coarse time slices, years BP. Consecutive pairs bound the seven periods of
