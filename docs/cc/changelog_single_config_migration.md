@@ -2326,3 +2326,29 @@ run equals the snowy run in ten months and the snow-free run in July and August,
 ([`2026-12-16_all-snowy_report.md`](verification/2026-12-16_all-snowy_report.md),
 [`2026-12-16_all-snowy-legacy_report.md`](verification/2026-12-16_all-snowy-legacy_report.md)). First results:
 [`2026-12-16_snow_levels_working_note.md`](2026-12-16_snow_levels_working_note.md) (a working note; the method is not final).
+
+## Snow levels scaled from today's snow (after the migration, issue #32), merged 2026-12-22
+
+The two halfway snow levels (w/2 and (w+1)/2) put 50% snow on cell-months with none today, relying on the snowy
+model where it had no data. On 21 December Chris replaced them with today's MOD10CM snow fraction multiplied by 0.75
+and by 1.25, capped at 1. The ±25% is his judgement, a sensitivity choice and not a reconstruction of past snow.
+Script 6 now takes `analysis$prediction$snow_scale` (default 1, so earlier runs are unchanged): the weight is
+min(1, scale x w). Cell-months with no MOD10CM value because of night stay at 1, July and August stay snow-free, and
+other missing cell-months are still dropped. The setting is meant for "mod10cm" weights; "retrieval_share" ignores it,
+and below 1 it would also lower "all_snowy" (Chris chose no guard, 22 December). Reviews: Fable and Astra (GPT-6.3,
+ultra), independently, then one reconciliation; both passed the arithmetic and agreed the test and wording fixes.
+
+- `R/snow_mixing.R`: `mix_snow_predictions()` scales and caps the weights before the night fill.
+- `scripts/6_prediction_model.R`, `R/config_schema.R`, `config.R`, `configs/legacy_config.R`: the setting.
+- `tests/test_snow_mixing.R`, `tests/test_config.R`: the cap, the night rule's order, and validation.
+- README, methods draft from code, scientific question file (the "whole domain" question now concerns full snow only).
+
+Outputs changed: none at the default. Verified PASS at 72d464e
+([`2026-12-22_snow-scale-1_report.md`](verification/2026-12-22_snow-scale-1_report.md): script 6 at scale 1 gives
+predictions identical to the modern mix c0c8f13;
+[`2026-12-22_snow-scale-legacy_report.md`](verification/2026-12-22_snow-scale-legacy_report.md): seed-1 anchors;
+[`2026-12-22_snow-scale-075_report.md`](verification/2026-12-22_snow-scale-075_report.md) and
+[`2026-12-22_snow-scale-125_report.md`](verification/2026-12-22_snow-scale-125_report.md): scripts 6 to 10, every
+prediction and forcing row equal to (1 - w') x snow-free + w' x fully snowy). Each level took about 2.8 hours. First
+results (reference model, study-area mean, 8-10 ka total): 5.51 W m-2 at x0.75 and 4.96 at x1.25, against 5.06 at
+today's snow; the vegetation part moves by at most 0.07 W m-2 in any period.
