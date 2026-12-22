@@ -174,7 +174,8 @@ CONFIG_SCHEMA = list(
     prediction = list(
       snow_weights  = function(v) check_choice(v, c('none', 'mod10cm', 'retrieval_share', 'all_snowy'), single = TRUE),
       snow_free_run = check_source_run,
-      snowy_run     = check_source_run),
+      snowy_run     = check_source_run,
+      snow_scale    = function(v) check_numbers(v, len = 1, range = c(0, Inf))),
     coarse = list(
       ages = function(v) check_numbers(v, min_len = 2, increasing = TRUE, range = c(0, 100000)),
       slice_alias = check_slice_alias),
@@ -215,7 +216,7 @@ CONFIG_SCHEMA = list(
 # configuration's missing settings from here. Every new setting needs its line.
 HISTORICAL_SETTINGS = list(
   analysis = list(
-    prediction = list(snow_weights = 'none', snow_free_run = NULL, snowy_run = NULL),
+    prediction = list(snow_weights = 'none', snow_free_run = NULL, snowy_run = NULL, snow_scale = 1),
     ice = list(fraction_source = 'dalton_ice')))   # script 7a read the old raster until commit b2ed943
 
 # Rules across keys. Called only once every key has passed its own check.
