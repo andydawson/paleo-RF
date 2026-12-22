@@ -10,9 +10,8 @@
 # and the flagship's forcing_by_period.csv. Run by hand from the repository root:
 #   Rscript tools/plotting/plot_forcing_sensitivity.R [output folder, default figures/diagnostics]
 
-source('R/hindcast_comparison.R')   # open_run(), read_product()
+source('R/hindcast_comparison.R')   # open_run(), read_product(), add_differences()
 source('R/calendar.R')              # period_labels()
-source('R/forcing_comparison.R')    # forcing_difference()
 library(ggplot2)
 library(patchwork)
 
@@ -25,66 +24,77 @@ ROOT       = '/home/expert/Documents/contracting/Andria/paleo-RF-verify'
 FLAGSHIP   = '50649fb/.rundirs/full-run-dalton'   # loc100, all-days calibration, Dalton ice
 MODERN_MIX = 'c0c8f13/.rundirs/snow-mixing'       # loc100, snowy and snow-free mixed by today's snow
 
-# One row per point series: legend label, family (row of the figure), run, and its reference.
-# A new experiment is one more line; a run whose folder does not exist yet is skipped, and a
-# family with no runs (glacier albedo, so far) has no row.
+# One row per point series: legend label, family, run and its reference. The rows of the figure
+# follow the order of the families here, and the legend the order of the labels. Kernel rows
+# name kernels in the flagship's forcing_by_period.csv rather than run folders.
 comparisons = data.frame(matrix(ncol = 4, byrow = TRUE, dimnames = list(NULL, c('label', 'family', 'run', 'reference')), c(
-  'No snow minus modern mix',        'Snow',          '85057e2/.rundirs/loc100-snowfree-full', MODERN_MIX,
-  'Full snow minus modern mix',      'Snow',          '0072f5b/.rundirs/all-snowy',            MODERN_MIX,
-  # 'Snow x0.75 minus modern mix',   'Snow',          '<run folder>',                          MODERN_MIX,
-  # 'Snow x1.25 minus modern mix',   'Snow',          '<run folder>',                          MODERN_MIX,
-  'Modern mix minus all days (change of method)', 'Snow', MODERN_MIX,                          FLAGSHIP,
-  'Simpler model minus flagship',    'Model and ice', '8c6a993/.rundirs/loc12-full',           FLAGSHIP,
-  'NADI-1 ice minus flagship',       'Model and ice', '50649fb/.rundirs/full-run-nadi1',       FLAGSHIP)))
-KERNELS = c(cam5 = 'CAM5 minus HadGEM3', cack = 'CACK minus HadGEM3')   # flagship, total only
-FAMILIES = c('Snow', 'Model and ice', 'Glacier albedo', 'Kernel')       # order of the rows
+  'No snow minus modern mix',             'Snow',          '85057e2/.rundirs/loc100-snowfree-full', MODERN_MIX,
+  "Today's snow x0.75 minus modern mix",  'Snow',          '72d464e/.rundirs/snow-scale-075',       MODERN_MIX,
+  "Today's snow x1.25 minus modern mix",  'Snow',          '72d464e/.rundirs/snow-scale-125',       MODERN_MIX,
+  'Full snow minus modern mix',           'Snow',          '0072f5b/.rundirs/all-snowy',            MODERN_MIX,
+  'Modern mix minus all days (change of method)', 'Snow',  MODERN_MIX,                              FLAGSHIP,
+  'CAM5 minus HadGEM3',                   'Kernel',        'cam5',                                  'hadgem',
+  'CACK minus HadGEM3',                   'Kernel',        'cack',                                  'hadgem',
+  'Simpler model minus flagship',         'Model and ice', '8c6a993/.rundirs/loc12-full',           FLAGSHIP,
+  'NADI-1 ice minus flagship',            'Model and ice', '50649fb/.rundirs/full-run-nadi1',       FLAGSHIP)))
 PARTS = c(veg_part = 'Vegetation part', ice_part = 'Ice part', veg_ice_parts = 'Total')
 
-present = dir.exists(file.path(ROOT, comparisons$run))
-if (!all(present)) cat('skipped, no run folder yet:', paste(comparisons$label[!present], collapse = '; '), '\n')
-comparisons = comparisons[present, ]
-
 # --- reading ------------------------------------------------------------------------------------
+# fill_missing: the older run configurations predate the snow settings; the figure reads only
+# their period ages and forcing tables.
+open_folder = function(dir) open_run(file.path(ROOT, dir), fill_missing = TRUE)
+flagship = open_folder(FLAGSHIP)
+periods = rev(period_labels(flagship$cfg$analysis$coarse$ages))   # oldest first
+
+# Periods oldest first and parts in column order, as factor levels.
+in_order = function(rows) {
+  rows$period = factor(rows$period, periods)
+  rows$part = factor(rows$part, PARTS)
+  rows
+}
+
 # A run's three parts; the parts must add up to the total, or the run's tables are not what the
 # figure assumes.
 read_parts = function(dir) {
-  rows = read_product(open_run(file.path(ROOT, dir), fill_missing = TRUE), 'forcing_variant_sensitivity', reader = read.csv)
+  rows = read_product(open_folder(dir), 'forcing_variant_sensitivity', reader = read.csv)
   rows = rows[rows$variant %in% names(PARTS), ]
   rows$part = PARTS[rows$variant]
-  value = function(part) rows$domain_mean[rows$part == part][order(rows$period[rows$part == part])]
-  gap = max(abs(value('Vegetation part') + value('Ice part') - value('Total')))
+  rows = in_order(rows)
+  value = tapply(rows$domain_mean, rows[c('period', 'part')], sum)
+  gap = max(abs(value[, 'Vegetation part'] + value[, 'Ice part'] - value[, 'Total']))
   cat(sprintf('%-40s largest |vegetation + ice - total| = %.1e W m-2\n', dir, gap))
-  if (gap > 1e-9) stop(dir, ': vegetation and ice parts do not add up to the total', call. = FALSE)
+  if (!(gap <= 1e-9)) stop(dir, ': vegetation and ice parts do not add up to the total', call. = FALSE)
   rows
 }
-runs = unique(c(FLAGSHIP, comparisons$run, comparisons$reference))
-parts = setNames(lapply(runs, read_parts), runs)
-
-flagship = open_run(file.path(ROOT, FLAGSHIP), fill_missing = TRUE)
-periods = rev(period_labels(flagship$cfg$analysis$coarse$ages))   # oldest first
+kernel = comparisons$family == 'Kernel'
+runs = unique(c(FLAGSHIP, comparisons$run[!kernel], comparisons$reference[!kernel]))
 by_kernel = read_product(flagship, 'forcing_by_period', reader = read.csv)
 by_kernel$part = 'Total'
+tables = c(setNames(lapply(runs, read_parts), runs), split(in_order(by_kernel), by_kernel$kernel))
 
 # --- the differences ----------------------------------------------------------------------------
-differences = do.call(rbind, c(
-  lapply(seq_len(nrow(comparisons)), function(i) cbind(
-    forcing_difference(parts[[comparisons$reference[i]]], parts[[comparisons$run[i]]]),
-    label = comparisons$label[i], family = comparisons$family[i])),
-  lapply(names(KERNELS), function(k) cbind(
-    forcing_difference(by_kernel[by_kernel$kernel == 'hadgem', ], by_kernel[by_kernel$kernel == k, ]),
-    label = KERNELS[[k]], family = 'Kernel'))))
-differences$period = factor(differences$period, periods)
-differences$part = factor(differences$part, PARTS)
-print(round(ftable(tapply(differences$difference, differences[c("label", "part", "period")], sum), row.vars = 1:2), 3))
-
-reference = parts[[FLAGSHIP]]
-reference$period = factor(reference$period, periods)
-reference$part = factor(reference$part, PARTS)
+# Alternative minus reference, matched by period and part (add_differences(), tested). The
+# forcing tables' area_m2 is the area of every cell in the table, with or without a value, so
+# equal areas show that both tables hold the same set of cells, not that their means rest on the
+# same cells with values.
+difference = function(reference, alternative) {
+  both = add_differences(rbind(cbind(reference, run = 'reference'), cbind(alternative, run = 'alternative')),
+                         by = c('period', 'part'), columns = c('domain_mean', 'area_m2'), baseline = 'reference')
+  if (any(both$area_m2_difference != 0)) stop('the two runs have different study areas', call. = FALSE)
+  both = both[both$run == 'alternative', ]
+  data.frame(period = both$period, part = both$part, difference = both$domain_mean_difference)
+}
+differences = do.call(rbind, lapply(seq_len(nrow(comparisons)), function(i) with(comparisons[i, ], cbind(
+  difference(tables[[reference]], tables[[run]]), label = label, family = family))))
+print(round(ftable(tapply(differences$difference, differences[c('label', 'part', 'period')], sum), row.vars = 1:2), 3))
+reference = tables[[FLAGSHIP]]
 
 # --- drawing ------------------------------------------------------------------------------------
 theme_set(theme_bw(base_size = 10))
 UNITS = 'W m-2'   # plain ASCII: the pdf device cannot draw a superscript minus or an en dash
-SHAPES = c(16, 1, 17, 2, 15, 0, 18, 5)   # filled and open pairs: tell apart in greyscale
+# Filled and open pairs, then the triangle: told apart in greyscale. Snow uses all five in its
+# label order, least to most snow and the change of method last.
+SHAPES = c(16, 1, 0, 15, 17)
 period_axis = function(show) scale_x_discrete(labels = sub(' ka', '', gsub(' - ', '-', periods)), drop = FALSE,
                                               name = if (show) 'Period (ka), oldest to youngest' else NULL)
 hide_x = theme(axis.text.x = element_blank(), axis.ticks.x = element_blank())
@@ -114,9 +124,7 @@ difference_panel = function(rows, limits, y_title, show_x, shapes, family) {
     labs(y = y_title)
 }
 
-families = intersect(FAMILIES, differences$family)
-# The x axis is labelled once, under the lowest panel of each column.
-lowest_family = sapply(unname(PARTS), function(part) tail(intersect(families, differences$family[differences$part == part]), 1))
+families = unique(differences$family)
 panels = lapply(PARTS, function(part) bar_panel(part, if (part != 'Vegetation part') shared_limits(reference$domain_mean, reference$part)))
 for (family in families) {
   rows = differences[differences$family == family, ]
@@ -126,7 +134,7 @@ for (family in families) {
   drawn = intersect(PARTS, rows$part)
   for (part in PARTS) {
     panels[[length(panels) + 1]] = if (!part %in% drawn) plot_spacer() else
-      difference_panel(rows[rows$part == part, ], if (part != 'Vegetation part') limits, show_x = family == lowest_family[[part]],
+      difference_panel(rows[rows$part == part, ], if (part != 'Vegetation part') limits, show_x = family == tail(families, 1),
                        shapes = shapes, family = family,
                        y_title = if (part == drawn[1]) paste0(family, '\ndifference (', UNITS, ')') else NULL)
   }
