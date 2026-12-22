@@ -45,6 +45,8 @@ stopifnot(equal(sd(mixed_draws[1, ]), .035),
           equal(quantile(mixed_draws[1, ], c(.025, .5, .975), names = FALSE), c(.3005, .31, .36225)))
 # Scaling by 3 caps the 0.5 weight at 1, keeps the night cell at 1 and still drops the missing one.
 stopifnot(identical(mix(snow_scale = 3), mix(transform(weights, value = c(.75, 1, 1, NA)))))
+# Scaling below 1 leaves the night cell at 1: the night fill comes after the scaling.
+stopifnot(identical(mix(snow_scale = .75), mix(transform(weights, value = c(.1875, .375, 1, NA)))))
 save_month(snowy, 'jan', snowy_points, snowy_draws[rev(seq_len(nrow(snowy_draws))), ])
 stopifnot(grepl('prediction rows differ', tryCatch({ mix(); '' }, error = conditionMessage)))
 
