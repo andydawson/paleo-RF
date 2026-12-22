@@ -51,7 +51,8 @@ for (month in months){
   print(month)
 
   if (mix_snow) {
-    mixed = mix_snow_predictions(prediction$snow_free_run, prediction$snowy_run, weights, month, retrieval_column)
+    mixed = mix_snow_predictions(prediction$snow_free_run, prediction$snowy_run, weights, month, retrieval_column,
+                                 snow_scale = prediction$snow_scale)
     run_record(run, paste0('snow_sources_', month), mixed$files)
     point_predictions = mixed$points
     response_samples = mixed$samples

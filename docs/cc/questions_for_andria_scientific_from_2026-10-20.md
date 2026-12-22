@@ -508,9 +508,11 @@ is under way to show which forcing results depend on the choice.*
 *Records `2026-12-13_fixed_snow_levels_*`, `2026-12-14_fixed_snow_levels_reconciliation_codex_gpt63astra.md`,
 `2026-12-16_all_snowy_code_review_*`.*
 
-1. The snowier levels (a share of the way from today's snow to fully snowy, the same everywhere) put snow where the
-   snowy model had no snowy data nearby, for example across the south in June and September. Should those levels be
-   quoted for the whole domain, or only for the months and places where snow occurs today?
+1. The fully snowy level puts snow where the snowy model had no snowy data nearby, for example across the south in
+   June and September. Should it be quoted for the whole domain, or only for the months and places where snow occurs
+   today? (The halfway levels first planned between today's snow and fully snowy were replaced on 21 December by
+   today's snow times 0.75 and times 1.25. Chris chose the 25% as a sensitivity range; it is not a reconstruction of
+   past snow. Those two levels add snow only where MODIS sees some today, so the question no longer applies to them.)
 
 ## 14. From the methods and results skeletons in the shared manuscript (17 December 2026)
 
@@ -524,7 +526,7 @@ repeats a question above, the answer to either settles both.*
 1. Class names. Which names and abbreviations does the paper use for the three classes, and what are the fractions of (land area, vegetated area, canopy)? Options: the published ETS/STS/OVL or ET/ST/OL. Meanwhile: ET, ST, OL.
 2. Which result leads? Options: vegetation forcing with the total beside it, or the total with vegetation as a part. Meanwhile: the main figure shows the total; the vegetation part is summarised for one kernel only.
 3. Model and validation design. Which design guides the main estimate, and is the paper claiming prediction at new places or correct change at a known place? Options: nearby (location term with 100 basis functions), buffered (12), or both models shown together. Meanwhile: 100.
-4. Snow. Which treatment gives the main estimate, are the five snow levels in the main text or the supplement, and are the snowier levels quoted for the whole study area or only where snow occurs today? Options: the all-days model, the snowy and snow-free mix at modern snow, or both. Meanwhile: all-days.
+4. Snow. Which treatment gives the main estimate, are the five snow levels (snow-free, today's snow times 0.75, today's, times 1.25, fully snowy) in the main text or the supplement, and is the fully snowy level quoted for the whole study area or only where snow occurs today? Options: the all-days model, the snowy and snow-free mix at modern snow, or both. Meanwhile: all-days.
 5. Ice conventions. Options: older raster or NADI-1 best estimate; 1 ka ice at the three youngest slices or another rule; keep the readvance averaging or use the reconstructed fractions; older-exposed or smaller-exposed attribution; confirm area-share ice. Meanwhile: older raster, 1 ka ice, averaging, older-exposed, area-share.
 6. Ice outlines. The maps use a set of 21 ice outlines (1 to 21 ka) whose source is not recorded. Do you know where they come from, and what do the cover values mean in cells the land-cover product flags as ice? Meanwhile: used as given; if the source cannot be found, the paper will say so.
 7. Glacier albedo. Options: 0.68 with 0.50 and 0.80 as sensitivities, or a documented seasonal series; drop the unsupported monthly values. Meanwhile: 0.68, awaiting advice from Andria's Earth-system-modelling colleague.
