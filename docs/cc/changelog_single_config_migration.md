@@ -2352,3 +2352,16 @@ predictions identical to the modern mix c0c8f13;
 prediction and forcing row equal to (1 - w') x snow-free + w' x fully snowy). Each level took about 2.8 hours. First
 results (reference model, study-area mean, 8-10 ka total): 5.51 W m-2 at x0.75 and 4.96 at x1.25, against 5.06 at
 today's snow; the vegetation part moves by at most 0.07 W m-2 in any period.
+
+## A sensitivity figure for the forcing (after the migration, issue #33), merged 2026-12-22
+
+Chris asked for a figure that shows the flagship's forcing over time, as bars, together with how far each sensitivity
+test moves it. Astra (GPT-6.3, ultra) proposed three designs; Chris chose the first on 21 December.
+`tools/plotting/plot_forcing_sensitivity.R` draws the flagship's study-area mean forcing by period (vegetation part,
+ice part, total; HadGEM3) and, beneath, aligned rows of alternative minus reference: the snow levels minus the mix at
+today's snow, with one point for that mix minus the all-days flagship; CAM5 and CACK minus HadGEM3 (total only); and
+the simpler model and NADI-1 ice minus the flagship. It reads finished runs by a fixed path on this machine and reuses
+`add_differences()` from `R/hindcast_comparison.R`. A change reviewer checked the pairing and signs by hand; Chris
+approved its cuts (the separate difference function deleted, a missing run folder now stops the script) and moving the
+kernel row up. No pipeline script, setting or output changes. Verified PASS at 24847b4
+([`2026-12-22_sensitivity-figure_report.md`](verification/2026-12-22_sensitivity-figure_report.md)).
