@@ -175,7 +175,7 @@ CONFIG_SCHEMA = list(
       snow_weights  = function(v) check_choice(v, c('none', 'mod10cm', 'retrieval_share', 'all_snowy'), single = TRUE),
       snow_free_run = check_source_run,
       snowy_run     = check_source_run,
-      snow_scale    = function(v) if (is.null(err <- check_numbers(v, len = 1)) && v <= 0) 'must be above 0' else err),
+      snow_scale    = function(v) check_numbers(v, len = 1, range = c(0, Inf))),
     coarse = list(
       ages = function(v) check_numbers(v, min_len = 2, increasing = TRUE, range = c(0, 100000)),
       slice_alias = check_slice_alias),
