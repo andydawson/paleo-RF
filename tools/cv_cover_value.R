@@ -50,16 +50,15 @@ stage_cover_fit = function(cv_dir, split, months) {
   }
 }
 
-# Each model's score as the finished CV computes it (same rows, groups, target weights and seed), and the
-# paired difference of every model from each baseline with its block-resampled standard error (cv_choose
-# with the baseline as the only eligible model). A failed or unconverged fit leaves that model's score missing.
+# Each model's score as the finished CV computes it (same rows, groups, target weights and seed), and its paired
+# difference from each baseline, model minus baseline in MSE (positive: the model predicts worse), with its
+# block-resampled standard error (cv_choose with the baseline as the only eligible model). A failed or
+# unconverged fit leaves that model's score missing; a missing no-cover file stops the score (readRDS).
 stage_cover_score = function(cv_dir) {
   h = cover_holdouts(cv_dir)
   name = sprintf('predictions_%s_%s.rds', h$needed$split, h$needed$month)
-  new = cover_file(cv_dir, name)
-  if (!all(file.exists(new))) stop('missing no-cover fits (run the fit command first): ', paste(basename(new[!file.exists(new)]), collapse = ', '))
   finished = read_predictions(cv_dir, cv_file(cv_dir, name))
-  predictions = rbind(finished[finished$model %in% COVER_BASELINES, ], read_predictions(cv_dir, new))
+  predictions = rbind(finished[finished$model %in% COVER_BASELINES, ], read_predictions(cv_dir, cover_file(cv_dir, name)))
   models = c(COVER_BASELINES, NOCOVER_MODELS)
   frozen = h$validation[h$validation$feasible, ]
   cv_check_frozen(predictions, frozen, models)
