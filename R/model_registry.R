@@ -89,7 +89,13 @@ CALIBRATION_MODELS = list(
   # docs/cc/2026-12-04_varying_coefficient_candidate_brief.md): each of ET and ST times a smooth
   # of y. The by-smooths are not centred, so they include the constant slopes; ET + ST are not added again.
   loc100_varying = list(label = 'model: location k = 100 + elevation + ET and ST varying with latitude',
-                        rhs = ~ s(x, y, bs = "gp", k = 100) + s(elev, k = 50) + s(y, by = ET, k = 4) + s(y, by = ST, k = 4)))
+                        rhs = ~ s(x, y, bs = "gp", k = 100) + s(elev, k = 50) + s(y, by = ET, k = 4) + s(y, by = ST, k = 4)),
+  # loc12_linear and loc100_linear without ET + ST, fitted on the CV splits only to show how much cover adds
+  # (issue #36, tools/cv_cover_value.R). Never in CV_MODELS: a model without cover predicts no vegetation change.
+  loc12_nocover = list(label = 'model: location k = 12 + elevation, no cover',
+                       rhs = ~ s(x, y, bs = "gp", k = 12) + s(elev, k = 50)),
+  loc100_nocover = list(label = 'model: location k = 100 + elevation, no cover',
+                        rhs = ~ s(x, y, bs = "gp", k = 100) + s(elev, k = 50)))
 
 LADDER_MODELS  = paste0('mod', 1:8)
 # Written out, so that a model added for the cross-validation is not fitted by script 4.
