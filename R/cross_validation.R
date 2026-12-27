@@ -461,6 +461,20 @@ cv_fit_status = function(predictions) {
   unique(predictions[, intersect(c('holdout', 'month', 'model', 'converged', 'status', 'warnings', 'retries', 'attempts'), names(predictions))])
 }
 
+# Every model must predict each frozen validation row exactly once, with its geometry unchanged, so all
+# models are scored on identical rows (also tools/cv_cover_value.R).
+cv_row_key = function(r) paste(r$holdout, r$month, r$calibration_row)
+cv_check_frozen = function(predictions, frozen, models) {
+  for (m in models) {
+    r = predictions[predictions$model == m, ]
+    if (nrow(r) != nrow(frozen) || anyDuplicated(cv_row_key(r)) || !setequal(cv_row_key(r), cv_row_key(frozen)))
+      stop('a candidate does not contain every frozen validation row: ', m)
+    common = frozen[match(cv_row_key(r), cv_row_key(frozen)), ]
+    if (!isTRUE(all.equal(r[, names(common)], common, check.attributes = FALSE, tolerance = 0)))
+      stop('prediction geometry differs from the frozen validation rows: ', m)
+  }
+}
+
 # Keep the score's selection tied to the frozen rows, even when the predictions arrive in a different order.
 cv_score_predictions = function(predictions, frozen, target, selected, seed) {
   if (!nrow(frozen) && !NROW(predictions)) {
@@ -470,21 +484,13 @@ cv_score_predictions = function(predictions, frozen, target, selected, seed) {
     choice$missing = 1
     return(list(choice = choice))
   }
-  key = function(r) paste(r$holdout, r$month, r$calibration_row)
-  for (m in CV_MODELS) {
-    r = predictions[predictions$model == m, ]
-    if (nrow(r) != nrow(frozen) || anyDuplicated(key(r)) || !setequal(key(r), key(frozen)))
-      stop('a candidate does not contain every frozen validation row: ', m)
-    common = frozen[match(key(r), key(frozen)), ]
-    if (!isTRUE(all.equal(r[, names(common)], common, check.attributes = FALSE, tolerance = 0)))
-      stop('prediction geometry differs from the frozen validation rows: ', m)
-  }
+  cv_check_frozen(predictions, frozen, CV_MODELS)
   ids = c('holdout', 'month', 'calibration_row', 'x', 'y', 'own_direction', 'group', 'km', 'distance')
   valid_prediction = predictions$converged & is.finite(predictions$predicted)
   errors = wide_by_model(predictions, ids, ifelse(valid_prediction, (predictions$predicted - predictions$observed)^2, NA), CV_MODELS)
   signed = wide_by_model(predictions, ids, ifelse(valid_prediction, predictions$predicted - predictions$observed, NA), CV_MODELS)
   errors$block = cv_block(errors$x, errors$y)
-  selected = selected[match(key(errors), key(frozen))]
+  selected = selected[match(cv_row_key(errors), cv_row_key(frozen))]
   scored = cv_score(errors[selected, ], target, CV_MODELS, seed = seed)
   converged = vapply(CV_MODELS, function(m) all(valid_prediction[predictions$model == m]), TRUE)
   choice = cv_choose(scored, CV_COEFFICIENTS, eligible = converged)   # holdouts saved before a candidate was appended lack its count
