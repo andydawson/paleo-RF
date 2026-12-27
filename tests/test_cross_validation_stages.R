@@ -1,6 +1,6 @@
 # Fit/score integration on a small frozen fixture. Fits are deterministic stand-ins; no GAM is fit.
 # The fixture deliberately contains a failed candidate and far validation rows.
-suppressMessages(source('tools/cross_validate_albedo.R'))
+suppressMessages(source('tools/cv_cover_value.R'))   # brings tools/cross_validate_albedo.R
 CV_RESAMPLES = 20L
 run_dir = file.path(tempfile('cv2_stages_'), 'run')
 dir.create(run_dir, recursive = TRUE)
@@ -41,8 +41,9 @@ holdouts = list(protocol_version = 2L, models = CV_MODELS[1:15], terms = vapply(
                 months = months, analysis = run_config(run_dir)$analysis, md5 = unname(input_md5(paths)))
 saveRDS(holdouts, cv_file(run_dir, 'holdouts.rds'))
 seen = list()
+train_key = function(month, train) paste(month, paste(train$x, train$y, collapse = '/'))
 fit_and_predict = function(id, month, train, valid) {
-  key = paste(month, paste(train$x, train$y, collapse = '/'))
+  key = train_key(month, train)
   if (!is.null(seen[[key]])) stopifnot(identical(seen[[key]], train))
   seen[[key]] <<- train
   out = data.frame(model = id, predicted = rep(mean(train[[month]]) + .001 * match(id, CV_MODELS), nrow(valid)),
@@ -51,6 +52,24 @@ fit_and_predict = function(id, month, train, valid) {
   out
 }
 invisible(capture.output({ stage_fit(run_dir, paths, 'd1', months); stage_score(run_dir, paths) }))
+# The no-cover models (tools/cv_cover_value.R) stand in as their baselines: each must train on a table the finished
+# CV trained on (seen), score as its baseline row by row, and leave the finished files unchanged.
+cover_twin = function(stand_in) { force(stand_in); function(id, month, train, valid) {
+  stopifnot(identical(seen[[train_key(month, train)]], train))
+  transform(stand_in(sub('nocover', 'linear', id), month, train, valid), model = id)
+} }
+cover_value = function(cv_dir, splits) {
+  finished = tools::md5sum(list.files(cv_file(cv_dir, ''), '\\.(rds|csv)$', full.names = TRUE))
+  invisible(capture.output({ for (s in splits) stage_cover_fit(cv_dir, s, months); out = stage_cover_score(cv_dir) }))
+  stopifnot(identical(finished, tools::md5sum(names(finished))), all(out$difference_vs_loc12_linear[out$model == 'loc12_nocover'] == 0),
+            all(out$difference_vs_loc100_linear[out$model == 'loc100_nocover'] == 0), !any(NOCOVER_MODELS %in% c(CV_MODELS, names(CV_COEFFICIENTS))))
+}
+stand_in = fit_and_predict; fit_and_predict = cover_twin(stand_in); cover_value(run_dir, 'd1')
+# A no-cover file missing one frozen row is refused, never scored on fewer rows.
+file = cover_file(run_dir, 'predictions_d1_jan.rds'); p = readRDS(file)
+saveRDS(structure(p[-1, ], holdouts_md5 = attr(p, 'holdouts_md5')), file)
+stopifnot(grepl('every frozen validation row', tryCatch({ stage_cover_score(run_dir); '' }, error = conditionMessage)))
+fit_and_predict = stand_in
 out = function(name) utils::read.csv(cv_file(run_dir, name))
 score_before = readLines(cv_file(run_dir, 'scores.csv'))
 scores = out('scores.csv')
@@ -239,6 +258,7 @@ buffered$validation$km[feb_far] = 838
 saveRDS(buffered, cv_file(buffer_dir, 'holdouts.rds'))
 fit_and_predict = function(id, month, train, valid) {
   stopifnot(any(valid$ET > .53))
+  seen[[train_key(month, train)]] <<- train
   mse = ifelse(valid$ET == .56, ifelse(valid$x < -120, .01, .09), .07)
   if (id == 'loc12_tp50') mse = mse + ifelse(valid$x < -120, .01, .02)
   data.frame(model = id, predicted = valid[[month]] + sqrt(mse), converged = TRUE, status = 'stand-in')
@@ -248,6 +268,7 @@ notes = capture.output({
   stage_buffered_score(buffer_dir)
 })
 stopifnot(identical(run_file_md5(), run_before))
+fit_and_predict = cover_twin(fit_and_predict); cover_value(buffer_dir, names(buffered$groups))
 choice = utils::read.csv(cv_file(buffer_dir, 'scores.csv'))
 stopifnot(isTRUE(all.equal(choice$score[choice$chosen], .07)))
 comparison = utils::read.csv(cv_file(buffer_dir, 'comparison.csv'))
