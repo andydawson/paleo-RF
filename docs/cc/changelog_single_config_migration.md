@@ -2365,3 +2365,33 @@ the simpler model and NADI-1 ice minus the flagship. It reads finished runs by a
 approved its cuts (the separate difference function deleted, a missing run folder now stops the script) and moving the
 kernel row up. No pipeline script, setting or output changes. Verified PASS at 24847b4
 ([`2026-12-22_sensitivity-figure_report.md`](verification/2026-12-22_sensitivity-figure_report.md)).
+
+## A no-cover comparison on the cross-validation splits (after the migration, issue #36), merged 2026-12-27
+
+Chris argued that the cross-validation guards against spatial confounding, a flexible location term standing in for
+land cover: modern cover can be largely reproduced from location alone (R² about 0.65 with 12 basis functions, 0.97
+with 100). All sixteen CV candidates include cover, so the finished CVs could not show how much cover adds. Chris
+approved, on 27 December, two location-plus-elevation models without cover (`loc12_nocover`, `loc100_nocover` in
+`R/model_registry.R`), kept out of `CV_MODELS` so that neither can be chosen (a no-cover model predicts no vegetation
+change). `tools/cv_cover_value.R` fits them on exactly the training and test cells of the finished NADI-1 nearby and
+buffered CVs and scores them with the same weights and resamples, writing to a `cover_value/` subfolder; the finished
+outputs are only read. The frozen-row check of `cv_score_predictions()` moved unchanged into `cv_check_frozen()` so the
+tool reuses it; the test is in `tests/test_cross_validation_stages.R`, on the existing nearby and buffered fixtures.
+Fable and Astra each reviewed it (PASS WITH FIXES, reconciled); Chris approved the fixes (a shorter test that fails on a
+wrong training set, one fit and one score spec, a check that the resamples reproduce the finished nearby paired
+difference). No CV choice or pipeline output changes.
+
+Result (mean squared error of held-out albedo; difference = without cover minus with cover, SE in brackets):
+
+| Design | Location term | Without cover | With cover | Difference |
+|---|---|---|---|---|
+| Nearby | 12 | 0.0083 | 0.0053 | +0.0030 (0.0005) |
+| Nearby | 100 | 0.00253 | 0.00245 | +0.00007 (0.00003) |
+| Buffered | 12 | 0.0288 | 0.0181 | +0.0108 (0.0017) |
+| Buffered | 100 | 0.0267 | 0.0252 | +0.0015 (0.0004) |
+
+Under the buffered CV, cover improves the 12-basis-function model's predictions by about 60%; under the nearby CV with
+100 basis functions, by about 3%. This shows the score responds to cover; it does not by itself show that cover is
+separated from location. Verified PASS: timing at c80a2e8, fits and scores at c68a918 (41 minutes on one core)
+([`2026-12-27_nocover-cv-score_report.md`](verification/2026-12-27_nocover-cv-score_report.md),
+[`2026-12-27_nocover-cv-fit_report.md`](verification/2026-12-27_nocover-cv-fit_report.md)).
